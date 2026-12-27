@@ -52,8 +52,9 @@ Claude reads code -> writes JSON + Markdown files -> server -> browser draws SVG
 - **Drawing:** our own SVG. `elkjs` computes positions for the graph renderer because it
   handles nested boundaries. `marked` renders Markdown. Both ship inside the skill, so it
   works offline.
-- **Why not Mermaid:** it is quicker to start with, but the tooltips, drill-down and exact
-  look we want would mean fighting its output.
+- **No Mermaid for C4 charts.** This is a firm rule: C4 is always drawn by our own SVG
+  renderer, because Mermaid can't give us the tooltips, drill-down and look we want. The
+  other diagram types use our own renderers too, so Mermaid is not a dependency.
 
 ### Example diagram file
 
@@ -113,9 +114,10 @@ C4 levels are Context, Containers, Components, Code. Only Context is drawn up fr
 A breadcrumb (`Banking > Backend > Transfers`) leads back up. Boxes that can open have a
 small `+`. Code level is drawn only when asked for, because it goes out of date fastest.
 
-**Main risk:** step 3. The likely method is a background command that exits when a request
-arrives, which wakes Claude. We test this first, in milestone 1. If it is unreliable, step 4
-becomes the normal route.
+**Main risk:** step 3. The server wakes your open session through Claude Code's messaging
+socket, with the Monitor tool as the fallback. We test this first, in milestone 1. If neither
+is reliable, step 4 becomes the normal route. The same queue carries questions typed on the
+page. Details: [QUEUE.md](QUEUE.md).
 
 ## Look and behaviour
 
@@ -171,6 +173,7 @@ code-digger/                  this repo, the skill
 your-app/docs/digger/         what the skill writes
   overview.md
   diagrams/*.json
+  questions/*.md
   features/sso-login/rfc.md
   features/sso-login/diagrams/*.json
 ```
