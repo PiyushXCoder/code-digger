@@ -3,7 +3,7 @@
 How a question typed on the web page reaches the open Claude Code session, and how the
 answer gets back. Double-click "draw the level below" uses the same queue.
 
-Status: draft. The socket has been tried by hand (see "What we tested"); nothing is built.
+Status: built, and used live in one session. Waking an idle session is still unproven.
 
 ## The idea
 
@@ -51,13 +51,16 @@ writes two lines of JSON and disconnects:
 
 On Claude Code 2.1.358, Linux, 2026-12-27:
 
-- **Works:** a script's message reached the session while it was busy, with no approval prompt.
+- **Works:** the server's messages reached the session while it was busy, with no approval prompt.
+  Drawing requests, questions and RFC requests from the page were all answered this way.
+- **Works:** with the socket turned off, a page question arrived through the Monitor tool.
 - **Not confirmed yet:** that a message wakes an idle session. The docs say it does.
 - **Not documented:** the second JSON line. The docs give only the `auth` line; we found the
   message format by trying several. A Claude Code update could break it.
 
 So each start includes a check: the server rings once, and Claude must answer it with
-`digger hello`. If that doesn't happen within a minute, we use the fallback.
+`digger hello`. `digger wait-hello` runs beside it, and reports if that doesn't happen within a
+minute. Then we use the fallback.
 
 ### Fallback: Monitor
 
@@ -193,6 +196,6 @@ milestone 4.
 If step 1 fails, we use the Monitor fallback. Only the doorbell changes; the queue, the page
 and the answers stay the same.
 
-## Decision for you
+## Decision
 
-**Should answers be saved in the repo?** Suggested: yes, so the next person benefits.
+Answers are saved in the repo, in `docs/digger/questions/`, so the next person benefits.

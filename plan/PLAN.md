@@ -4,7 +4,7 @@ A reusable Claude skill for starting a feature in a big codebase. Claude reads t
 code and draws a few plain, accurate diagrams on a local web page. You write the RFC
 next to them, one section at a time.
 
-Status: draft, nothing built yet. Decisions that need your answer are at the end.
+Status: built. How to use it is in the [README](../README.md). Open work is in `git bug`.
 
 ## Principles
 
@@ -96,6 +96,9 @@ Claude reads code -> writes JSON + Markdown files -> server -> browser draws SVG
   ]
 }
 ```
+
+`check --sources` prints each claim beside the code line it cites. A link can exist and still be
+wrong, and reading that list is how such mistakes were caught in the trial.
 
 `check` rejects a diagram with no title, description or question, with unlabelled nodes or
 edges, or with a source link to a missing file or line. The legend is generated from the
@@ -198,9 +201,9 @@ fix that before adding more diagram types.
 
 Drag-to-edit diagrams, hosting or accounts, comments, dark mode, PDF export.
 
-## Decisions for you
+## Decisions
 
-1. **Where should output live?** Suggested: `docs/digger/` in the app's repo, committed, so
-   the team can review RFCs. The alternative is a git-ignored folder, private to you.
-2. **Which real repo do we test on?** Best is a big one you know well enough to spot mistakes.
-3. **Is Node fine as the only requirement?** Suggested: yes. The charts are JavaScript anyway.
+1. **Output lives in `docs/digger/`** in the app's repo, so the team can review it.
+2. **Node is the only requirement.**
+3. **The trial repo is still open.** A test run on a clone of Qdrant worked, but the real test is
+   a big repo you know well enough to spot mistakes.
