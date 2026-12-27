@@ -1,0 +1,82 @@
+{
+  "id": "context",
+  "type": "c4-context",
+  "title": "Internet banking: system context",
+  "description": "Who uses internet banking, and which outside systems it depends on.",
+  "question": "What talks to what, and at what boundary?",
+  "nodes": [
+    {
+      "id": "customer",
+      "kind": "person",
+      "label": "Customer",
+      "description": "A person who banks online."
+    },
+    {
+      "id": "bank",
+      "kind": "system",
+      "label": "Internet banking",
+      "description": "Lets customers sign in, see their accounts and send money.",
+      "source": [
+        "docker-compose.yml:1"
+      ],
+      "child": "containers"
+    },
+    {
+      "id": "core",
+      "kind": "external",
+      "label": "Core banking system",
+      "description": "Holds the real balances and moves the money. Run by another team.",
+      "source": [
+        "backend/src/corebank.js:1"
+      ],
+      "tech": "HTTPS"
+    },
+    {
+      "id": "email",
+      "kind": "external",
+      "label": "Email service",
+      "description": "Delivers sign-in and transfer emails.",
+      "source": [
+        "backend/src/email.js:1"
+      ],
+      "tech": "HTTPS"
+    }
+  ],
+  "edges": [
+    {
+      "from": "customer",
+      "to": "bank",
+      "label": "Sees accounts, sends money",
+      "source": [
+        "web/src/api.js:2"
+      ],
+      "tech": "HTTPS"
+    },
+    {
+      "from": "bank",
+      "to": "core",
+      "label": "Reads accounts, moves money",
+      "source": [
+        "backend/src/corebank.js:10"
+      ],
+      "tech": "JSON over HTTPS"
+    },
+    {
+      "from": "bank",
+      "to": "email",
+      "label": "Sends emails",
+      "source": [
+        "backend/src/email.js:4"
+      ],
+      "tech": "HTTPS",
+      "async": true
+    },
+    {
+      "from": "email",
+      "to": "customer",
+      "label": "Delivers emails",
+      "unverified": true,
+      "async": true
+    }
+  ]
+}

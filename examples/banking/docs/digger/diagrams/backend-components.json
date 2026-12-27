@@ -1,0 +1,181 @@
+{
+  "id": "backend-components",
+  "type": "c4-component",
+  "title": "Backend: components",
+  "description": "The modules inside the backend and what each one is responsible for.",
+  "question": "Which module handles sign-in and transfers?",
+  "nodes": [
+    {
+      "id": "web",
+      "kind": "container",
+      "label": "Web app",
+      "description": "The pages customers use in the browser.",
+      "source": [
+        "web/src/api.js:1"
+      ],
+      "tech": "JavaScript"
+    },
+    {
+      "id": "backend",
+      "kind": "boundary",
+      "label": "Backend",
+      "description": "One Node.js process."
+    },
+    {
+      "id": "router",
+      "kind": "component",
+      "label": "Router",
+      "description": "Matches each request to a handler.",
+      "source": [
+        "backend/src/server.js:6"
+      ],
+      "parent": "backend"
+    },
+    {
+      "id": "signin",
+      "kind": "component",
+      "label": "Sign-in",
+      "description": "Checks passwords and keeps sessions in memory.",
+      "source": [
+        "backend/src/signin.js:6"
+      ],
+      "parent": "backend"
+    },
+    {
+      "id": "transfers",
+      "kind": "component",
+      "label": "Transfers",
+      "description": "Creates a transfer and tries the core bank up to three times.",
+      "source": [
+        "backend/src/transfers.js:8"
+      ],
+      "parent": "backend"
+    },
+    {
+      "id": "accounts",
+      "kind": "component",
+      "label": "Accounts",
+      "description": "Lists the accounts of the signed-in customer.",
+      "source": [
+        "backend/src/accounts.js:3"
+      ],
+      "parent": "backend"
+    },
+    {
+      "id": "db",
+      "kind": "database",
+      "label": "Database",
+      "description": "Stores users and transfers.",
+      "source": [
+        "backend/src/db.js:3"
+      ],
+      "tech": "PostgreSQL"
+    },
+    {
+      "id": "core",
+      "kind": "external",
+      "label": "Core banking system",
+      "description": "Holds the real balances and moves the money. Run by another team.",
+      "source": [
+        "backend/src/corebank.js:1"
+      ],
+      "tech": "HTTPS"
+    },
+    {
+      "id": "email",
+      "kind": "external",
+      "label": "Email service",
+      "description": "Delivers sign-in and transfer emails.",
+      "source": [
+        "backend/src/email.js:1"
+      ],
+      "tech": "HTTPS"
+    }
+  ],
+  "edges": [
+    {
+      "from": "web",
+      "to": "router",
+      "label": "Calls the API",
+      "source": [
+        "web/src/api.js:7"
+      ],
+      "tech": "JSON over HTTPS"
+    },
+    {
+      "from": "router",
+      "to": "signin",
+      "label": "Signs in",
+      "source": [
+        "backend/src/server.js:7"
+      ]
+    },
+    {
+      "from": "router",
+      "to": "transfers",
+      "label": "Creates transfers",
+      "source": [
+        "backend/src/server.js:8"
+      ]
+    },
+    {
+      "from": "router",
+      "to": "accounts",
+      "label": "Lists accounts",
+      "source": [
+        "backend/src/server.js:9"
+      ]
+    },
+    {
+      "from": "signin",
+      "to": "db",
+      "label": "Finds the user",
+      "source": [
+        "backend/src/signin.js:7"
+      ],
+      "tech": "SQL"
+    },
+    {
+      "from": "transfers",
+      "to": "db",
+      "label": "Saves state",
+      "source": [
+        "backend/src/transfers.js:9"
+      ],
+      "tech": "SQL"
+    },
+    {
+      "from": "transfers",
+      "to": "core",
+      "label": "Moves money",
+      "source": [
+        "backend/src/transfers.js:12"
+      ]
+    },
+    {
+      "from": "accounts",
+      "to": "core",
+      "label": "Reads accounts",
+      "source": [
+        "backend/src/accounts.js:3"
+      ]
+    },
+    {
+      "from": "signin",
+      "to": "email",
+      "label": "Sign-in notice",
+      "source": [
+        "backend/src/signin.js:11"
+      ]
+    },
+    {
+      "from": "transfers",
+      "to": "email",
+      "label": "Transfer notice",
+      "source": [
+        "backend/src/transfers.js:23"
+      ],
+      "async": true
+    }
+  ]
+}

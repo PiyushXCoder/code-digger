@@ -1,0 +1,119 @@
+{
+  "id": "tcp-header",
+  "type": "layout",
+  "title": "TCP header",
+  "description": "The start of every TCP segment. Shown as an example of a wire layout, not read from this app.",
+  "question": "Where is each field in a TCP header?",
+  "unit": "bits",
+  "rowSize": 32,
+  "fields": [
+    {
+      "id": "src",
+      "kind": "header",
+      "label": "Source port",
+      "size": 16,
+      "description": "Port that sent the segment.",
+      "unverified": true,
+      "offset": 0
+    },
+    {
+      "id": "dst",
+      "kind": "header",
+      "label": "Destination port",
+      "size": 16,
+      "description": "Port that receives it.",
+      "unverified": true,
+      "offset": 16
+    },
+    {
+      "id": "seq",
+      "kind": "header",
+      "label": "Sequence number",
+      "size": 32,
+      "description": "Position of the first data byte.",
+      "unverified": true,
+      "offset": 32
+    },
+    {
+      "id": "ack",
+      "kind": "header",
+      "label": "Acknowledgment number",
+      "size": 32,
+      "description": "Next byte the sender expects.",
+      "unverified": true,
+      "offset": 64
+    },
+    {
+      "id": "off",
+      "kind": "length",
+      "label": "Data offset",
+      "size": 4,
+      "description": "Header length in 32-bit words.",
+      "unverified": true,
+      "offset": 96
+    },
+    {
+      "id": "res",
+      "kind": "reserved",
+      "label": "Reserved",
+      "size": 4,
+      "description": "Always zero.",
+      "unverified": true,
+      "offset": 100
+    },
+    {
+      "id": "flags",
+      "kind": "flags",
+      "label": "Flags",
+      "size": 8,
+      "description": "CWR, ECE, URG, ACK, PSH, RST, SYN, FIN.",
+      "unverified": true,
+      "offset": 104
+    },
+    {
+      "id": "win",
+      "kind": "header",
+      "label": "Window",
+      "size": 16,
+      "description": "Bytes the receiver can still accept.",
+      "unverified": true,
+      "offset": 112
+    },
+    {
+      "id": "sum",
+      "kind": "checksum",
+      "label": "Checksum",
+      "size": 16,
+      "description": "Covers header, data and addresses.",
+      "unverified": true,
+      "offset": 128
+    },
+    {
+      "id": "urg",
+      "kind": "pointer",
+      "label": "Urgent pointer",
+      "size": 16,
+      "description": "End of the urgent data.",
+      "unverified": true,
+      "offset": 144
+    },
+    {
+      "id": "opt",
+      "kind": "header",
+      "label": "Options",
+      "size": null,
+      "description": "Zero or more, padded to 32 bits.",
+      "unverified": true,
+      "sizeLabel": "0 to 40 bytes"
+    },
+    {
+      "id": "data",
+      "kind": "data",
+      "label": "Data",
+      "size": null,
+      "description": "What the application sent.",
+      "unverified": true,
+      "sizeLabel": "any length"
+    }
+  ]
+}

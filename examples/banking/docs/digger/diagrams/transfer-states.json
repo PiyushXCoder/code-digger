@@ -1,0 +1,115 @@
+{
+  "id": "transfer-states",
+  "type": "state",
+  "title": "States of a transfer",
+  "description": "The states a transfer goes through, and what moves it from one to the next.",
+  "question": "How does a transfer change state, and can it get stuck?",
+  "nodes": [
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "Start"
+    },
+    {
+      "id": "pending",
+      "kind": "state",
+      "label": "Pending",
+      "description": "Saved, but the core bank has not accepted it yet.",
+      "source": [
+        "backend/src/transfers.js:9"
+      ]
+    },
+    {
+      "id": "sent",
+      "kind": "state",
+      "label": "Sent",
+      "description": "The core bank accepted it and gave a reference.",
+      "source": [
+        "backend/src/transfers.js:13"
+      ]
+    },
+    {
+      "id": "failed",
+      "kind": "state",
+      "label": "Failed",
+      "description": "All three tries failed.",
+      "source": [
+        "backend/src/transfers.js:17"
+      ]
+    },
+    {
+      "id": "done",
+      "kind": "state",
+      "label": "Done",
+      "description": "The money has arrived.",
+      "source": [
+        "backend/src/transfers.js:28"
+      ]
+    },
+    {
+      "id": "end",
+      "kind": "end",
+      "label": "End"
+    }
+  ],
+  "edges": [
+    {
+      "from": "start",
+      "to": "pending",
+      "label": "Customer sends money",
+      "source": [
+        "backend/src/transfers.js:9"
+      ]
+    },
+    {
+      "from": "pending",
+      "to": "pending",
+      "label": "Try failed, fewer than 3 tries",
+      "source": [
+        "backend/src/transfers.js:10-20"
+      ]
+    },
+    {
+      "from": "pending",
+      "to": "sent",
+      "label": "Core bank accepts",
+      "source": [
+        "backend/src/transfers.js:13"
+      ]
+    },
+    {
+      "from": "pending",
+      "to": "failed",
+      "label": "Third try fails",
+      "source": [
+        "backend/src/transfers.js:17"
+      ]
+    },
+    {
+      "from": "sent",
+      "to": "done",
+      "label": "Core bank confirms",
+      "source": [
+        "backend/src/transfers.js:28"
+      ],
+      "unverified": true,
+      "description": "confirmTransfer does this, but nothing in the app calls it. A transfer may stay in Sent."
+    },
+    {
+      "from": "failed",
+      "to": "end",
+      "label": "No more tries",
+      "source": [
+        "backend/src/transfers.js:18"
+      ]
+    },
+    {
+      "from": "done",
+      "to": "end",
+      "label": "Finished",
+      "source": [
+        "backend/src/transfers.js:28"
+      ]
+    }
+  ]
+}

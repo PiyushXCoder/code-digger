@@ -1,0 +1,46 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path';
+import { checkDiagram, checkMarkdown, checkAll, listClaims } from '../scripts/lib/check.mjs';
+import { putSection, splitSections } from '../scripts/lib/project.mjs';
+import { REPO } from './helpers.mjs';
+const root = path.join(REPO, 'examples/banking'), load = (n) => JSON.parse(fs.readFileSync(path.join(root, 'docs/digger/diagrams', n + '.json')));
+const keys = fs.readdirSync(path.join(root, 'docs/digger/diagrams')).map((f) => f.slice(0, -5));
+const bad = (name, base, change, pattern) => test(`rejects ${name}`, () => { const d = load(base); change(d); const { errors } = checkDiagram(d, { root, key: base, keys }); assert.ok(errors.some((e) => pattern.test(e)), errors.join('\n') || 'no errors'); });
+
+test('the banking example passes', () => { const r = checkAll(root); assert.ok(r.length >= 10); assert.deepEqual(r.flatMap((x) => x.errors), []); assert.deepEqual(r.flatMap((x) => x.warnings), []); });
+bad('a missing title', 'containers', (d) => delete d.title, /title is missing/);
+bad('a missing description', 'containers', (d) => { d.description = ' '; }, /description is missing/);
+bad('a missing question', 'containers', (d) => delete d.question, /question is missing/);
+bad('an unlabelled box', 'containers', (d) => delete d.nodes[2].label, /"web": label is missing/);
+bad('an unlabelled line', 'containers', (d) => delete d.edges[0].label, /label is missing/);
+bad('a line to an unknown box', 'containers', (d) => { d.edges[0].to = 'nope'; }, /unknown node "nope"/);
+bad('a duplicate id', 'containers', (d) => { d.nodes[2].id = 'backend'; }, /duplicate id/);
+bad('a missing source file', 'containers', (d) => { d.nodes[2].source = ['nope.js:1']; }, /source file not found/);
+bad('a missing source line', 'containers', (d) => { d.nodes[2].source = ['web/src/api.js:999']; }, /source line not found.*file has 10 lines/);
+bad('a source outside the project', 'containers', (d) => { d.nodes[2].source = ['../../package.json:1']; }, /source file not found/);
+bad('an absolute source path', 'containers', (d) => { d.nodes[2].source = ['/etc/passwd:1']; }, /source file not found/);
+bad('a box with no source that is not marked unverified', 'containers', (d) => delete d.nodes[2].source, /add a source link/);
+bad('a missing child', 'containers', (d) => { d.nodes[2].child = 'nope'; }, /child diagram "nope" does not exist/);
+bad('a parent that is not a boundary', 'containers', (d) => { d.nodes[2].parent = 'db'; }, /not a boundary/);
+bad('a boundary inside itself', 'containers', (d) => { d.nodes[1].parent = 'bank'; }, /contain each other/);
+bad('a kind from another diagram type', 'containers', (d) => { d.nodes[2].kind = 'state'; }, /is not used in/);
+bad('an unknown type', 'containers', (d) => { d.type = 'mermaid'; }, /unknown type/);
+bad('an object-prototype name as type', 'containers', (d) => { d.type = 'constructor'; }, /unknown type/);
+bad('an unknown participant', 'transfer-sequence', (d) => { d.steps[0].to = 'nope'; }, /unknown participant/);
+bad('an unlabelled block', 'transfer-sequence', (d) => delete d.steps[3].label, /label is missing/);
+bad('overlapping fields', 'tcp-header', (d) => { d.fields[1].offset = 8; }, /overlaps/);
+bad('an unexplained gap', 'tcp-header', (d) => { d.fields[2].offset = 40; }, /unexplained gap from 32 to 40/);
+bad('a wrong total size', 'heap-page', (d) => { d.totalSize = 8000; }, /add up to 8192/);
+test('never throws on junk', () => { for (const d of [null, [], 'x', {}, { type: 'c4-context', nodes: [null], edges: [null] }, { type: 'sequence', participants: 3, steps: [null] }, { type: 'layout', fields: [null, {}] }]) assert.ok(checkDiagram(d, { root }).errors.length); });
+test('warns above 12 boxes', () => { const d = load('context'); for (let i = 0; i < 12; i++) d.nodes.push({ ...d.nodes[1], id: 'x' + i }); assert.match(checkDiagram(d, { root, key: 'context', keys }).warnings[0], /16 boxes/); });
+test('checks links and charts in Markdown', () => { assert.deepEqual(checkMarkdown('[a](src:web/src/api.js:2) {{diagram:context}}', { root, keys }).errors, []); assert.equal(checkMarkdown('[a](src:x.js:2) {{diagram:nope}}', { root, keys }).errors.length, 2); });
+
+test('RFC sections go in order and other text is untouched', () => {
+  let md = '---\ntitle: "x"\n---\n\n# RFC: x\n\n'; md = putSection(md, 'Proposal', 'P'); md = putSection(md, 'Problem', 'Q'); md = putSection(md, 'Rollout', 'R');
+  assert.deepEqual(splitSections(md).map((s) => s.name), [null, 'Problem', 'Proposal', 'Rollout']);
+  const edited = md.replace('Q\n', 'Q, edited by hand   \n\n```md\n## Proposal\n```\n\n<!-- keep -->\n'), next = putSection(edited, 'What changes', 'W');
+  assert.equal(next.replace('## What changes\n\nW\n\n', ''), edited);
+  assert.throws(() => putSection(next, 'problem', 'new'), /already exists/); assert.match(putSection(next, 'Problem', 'new', { replace: true }), /## Problem\n\nnew\n\n## Proposal/);
+  assert.equal(splitSections(next).map((s) => s.text).join(''), next);
+});
+test('no gradients, shadows or Mermaid in our own web code', () => { for (const f of ['web/style.css', 'web/app.js', 'web/viewer.js', 'web/index.html', 'web/kinds.js', ...fs.readdirSync(path.join(REPO, 'web/charts')).map((f) => 'web/charts/' + f)]) assert.doesNotMatch(fs.readFileSync(path.join(REPO, f), 'utf8'), /gradient|box-shadow|drop-shadow|mermaid/i, f); });
+test('claims are listed with every line they cite', () => { const c = listClaims(root), retry = c.find((x) => x.source === 'backend/src/transfers.js:10-20'); assert.equal(retry.code.length, 11); assert.match(retry.code.join(), /for \(let attempt.*'failed'/); assert.ok(c.some((x) => x.unverified)); assert.ok(c.some((x) => x.claim === 'three times')); });

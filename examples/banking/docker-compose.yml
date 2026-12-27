@@ -1,0 +1,24 @@
+services:
+  proxy:
+    image: nginx
+    ports: ["443:443"]
+    networks: [public, private]
+  web:
+    build: ./web
+    networks: [private]
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://bank@db/bank
+      CORE_BANK_URL: https://core.example
+      EMAIL_URL: https://email.example
+    networks: [private]
+  db:
+    image: postgres:17
+    volumes: [bank-data:/var/lib/postgresql/data]
+    networks: [private]
+networks:
+  public:
+  private:
+volumes:
+  bank-data:

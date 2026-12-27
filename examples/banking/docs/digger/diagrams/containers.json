@@ -1,0 +1,123 @@
+{
+  "id": "containers",
+  "type": "c4-container",
+  "title": "Internet banking: containers",
+  "description": "The parts of internet banking that run separately, and how they call each other.",
+  "question": "What runs, and what does each part call?",
+  "nodes": [
+    {
+      "id": "customer",
+      "kind": "person",
+      "label": "Customer",
+      "description": "A person who banks online."
+    },
+    {
+      "id": "bank",
+      "kind": "boundary",
+      "label": "Internet banking",
+      "description": "Everything our team runs."
+    },
+    {
+      "id": "web",
+      "kind": "container",
+      "label": "Web app",
+      "description": "The pages customers use in the browser.",
+      "source": [
+        "web/src/api.js:1"
+      ],
+      "tech": "JavaScript",
+      "parent": "bank"
+    },
+    {
+      "id": "backend",
+      "kind": "container",
+      "label": "Backend",
+      "description": "Handles sign-in, accounts and transfers.",
+      "source": [
+        "backend/src/server.js:6"
+      ],
+      "tech": "Node.js",
+      "parent": "bank",
+      "child": "backend-components"
+    },
+    {
+      "id": "db",
+      "kind": "database",
+      "label": "Database",
+      "description": "Stores users and transfers. Balances stay in the core banking system.",
+      "source": [
+        "backend/src/db.js:3"
+      ],
+      "tech": "PostgreSQL",
+      "parent": "bank"
+    },
+    {
+      "id": "core",
+      "kind": "external",
+      "label": "Core banking system",
+      "description": "Holds the real balances and moves the money. Run by another team.",
+      "source": [
+        "backend/src/corebank.js:1"
+      ],
+      "tech": "HTTPS"
+    },
+    {
+      "id": "email",
+      "kind": "external",
+      "label": "Email service",
+      "description": "Delivers sign-in and transfer emails.",
+      "source": [
+        "backend/src/email.js:1"
+      ],
+      "tech": "HTTPS"
+    }
+  ],
+  "edges": [
+    {
+      "from": "customer",
+      "to": "web",
+      "label": "Uses",
+      "source": [
+        "web/src/api.js:2"
+      ],
+      "tech": "HTTPS"
+    },
+    {
+      "from": "web",
+      "to": "backend",
+      "label": "Calls the API",
+      "source": [
+        "web/src/api.js:7"
+      ],
+      "tech": "JSON over HTTPS"
+    },
+    {
+      "from": "backend",
+      "to": "db",
+      "label": "Reads and writes",
+      "source": [
+        "backend/src/db.js:4"
+      ],
+      "tech": "SQL"
+    },
+    {
+      "from": "backend",
+      "to": "core",
+      "label": "Reads accounts, moves money",
+      "source": [
+        "backend/src/corebank.js:10"
+      ],
+      "tech": "JSON over HTTPS"
+    },
+    {
+      "from": "backend",
+      "to": "email",
+      "label": "Sends emails",
+      "source": [
+        "backend/src/email.js:4"
+      ],
+      "tech": "HTTPS",
+      "async": true
+    }
+  ]
+}

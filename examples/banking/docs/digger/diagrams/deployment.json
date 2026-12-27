@@ -1,0 +1,164 @@
+{
+  "id": "deployment",
+  "type": "deployment",
+  "title": "Where internet banking runs",
+  "description": "The containers on one host, the networks they join, and where traffic leaves.",
+  "question": "Where do containers, volumes, proxies and egress sit?",
+  "nodes": [
+    {
+      "id": "customer",
+      "kind": "person",
+      "label": "Customer",
+      "description": "Uses a browser."
+    },
+    {
+      "id": "host",
+      "kind": "cluster",
+      "label": "Docker host",
+      "description": "One machine running Docker Compose.",
+      "source": [
+        "docker-compose.yml:1"
+      ]
+    },
+    {
+      "id": "private",
+      "kind": "network",
+      "label": "Private network",
+      "description": "Only containers on this host can join it.",
+      "source": [
+        "docker-compose.yml:22"
+      ],
+      "parent": "host"
+    },
+    {
+      "id": "proxy",
+      "kind": "proxy",
+      "label": "Proxy",
+      "description": "Takes HTTPS traffic from the internet. Also on the public network.",
+      "source": [
+        "docker-compose.yml:2"
+      ],
+      "tech": "nginx, port 443",
+      "parent": "private"
+    },
+    {
+      "id": "web",
+      "kind": "pod",
+      "label": "Web app",
+      "description": "Serves the pages.",
+      "source": [
+        "docker-compose.yml:6"
+      ],
+      "parent": "private"
+    },
+    {
+      "id": "backend",
+      "kind": "pod",
+      "label": "Backend",
+      "description": "Runs the API.",
+      "source": [
+        "docker-compose.yml:9"
+      ],
+      "tech": "port 8080",
+      "parent": "private"
+    },
+    {
+      "id": "db",
+      "kind": "database",
+      "label": "Database",
+      "description": "Stores users and transfers.",
+      "source": [
+        "docker-compose.yml:16"
+      ],
+      "tech": "PostgreSQL 17",
+      "parent": "private"
+    },
+    {
+      "id": "data",
+      "kind": "volume",
+      "label": "bank-data",
+      "description": "Keeps the database files when the container is replaced.",
+      "source": [
+        "docker-compose.yml:24"
+      ],
+      "parent": "host"
+    },
+    {
+      "id": "core",
+      "kind": "egress",
+      "label": "Core banking system",
+      "description": "Reached over the internet.",
+      "source": [
+        "docker-compose.yml:13"
+      ]
+    },
+    {
+      "id": "email",
+      "kind": "egress",
+      "label": "Email service",
+      "description": "Reached over the internet.",
+      "source": [
+        "docker-compose.yml:14"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "customer",
+      "to": "proxy",
+      "label": "Opens the site",
+      "source": [
+        "docker-compose.yml:4"
+      ],
+      "tech": "HTTPS 443"
+    },
+    {
+      "from": "proxy",
+      "to": "web",
+      "label": "Forwards pages",
+      "unverified": true
+    },
+    {
+      "from": "proxy",
+      "to": "backend",
+      "label": "Forwards the API",
+      "unverified": true
+    },
+    {
+      "from": "backend",
+      "to": "db",
+      "label": "Reads and writes",
+      "source": [
+        "docker-compose.yml:12"
+      ],
+      "tech": "TCP 5432"
+    },
+    {
+      "from": "db",
+      "to": "data",
+      "label": "Stores files",
+      "source": [
+        "docker-compose.yml:18"
+      ]
+    },
+    {
+      "from": "backend",
+      "to": "core",
+      "label": "Moves money",
+      "source": [
+        "docker-compose.yml:13"
+      ],
+      "tech": "HTTPS"
+    },
+    {
+      "from": "backend",
+      "to": "email",
+      "label": "Sends emails",
+      "source": [
+        "docker-compose.yml:14"
+      ],
+      "tech": "HTTPS",
+      "async": true
+    }
+  ]
+}

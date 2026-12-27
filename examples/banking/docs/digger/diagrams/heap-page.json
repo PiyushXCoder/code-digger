@@ -1,0 +1,104 @@
+{
+  "id": "heap-page",
+  "type": "layout",
+  "title": "A PostgreSQL table page with one row",
+  "description": "One 8 KB page. Shown as an example of a disk layout, with a single 40-byte row.",
+  "question": "How are rows laid out inside a page on disk?",
+  "unit": "bytes",
+  "rowSize": 16,
+  "totalSize": 8192,
+  "fields": [
+    {
+      "id": "lsn",
+      "kind": "header",
+      "label": "Page LSN",
+      "size": 8,
+      "description": "Last log record that changed this page.",
+      "unverified": true,
+      "offset": 0
+    },
+    {
+      "id": "sum",
+      "kind": "checksum",
+      "label": "Checksum",
+      "size": 2,
+      "description": "Checks the page for damage.",
+      "unverified": true
+    },
+    {
+      "id": "fl",
+      "kind": "flags",
+      "label": "Flags",
+      "size": 2,
+      "description": "Page flags.",
+      "unverified": true
+    },
+    {
+      "id": "low",
+      "kind": "pointer",
+      "label": "Lower",
+      "size": 2,
+      "description": "Start of free space.",
+      "unverified": true
+    },
+    {
+      "id": "up",
+      "kind": "pointer",
+      "label": "Upper",
+      "size": 2,
+      "description": "End of free space.",
+      "unverified": true
+    },
+    {
+      "id": "sp",
+      "kind": "pointer",
+      "label": "Special",
+      "size": 2,
+      "description": "Start of the special area. Unused in tables.",
+      "unverified": true
+    },
+    {
+      "id": "pv",
+      "kind": "header",
+      "label": "Size, version",
+      "size": 2,
+      "description": "Page size and layout version.",
+      "unverified": true
+    },
+    {
+      "id": "px",
+      "kind": "header",
+      "label": "Prune XID",
+      "size": 4,
+      "description": "Oldest transaction that may leave rows to clean up.",
+      "unverified": true
+    },
+    {
+      "id": "lp",
+      "kind": "pointer",
+      "label": "Row pointer 1",
+      "size": 4,
+      "description": "Where row 1 starts, and its length.",
+      "unverified": true,
+      "offset": 24
+    },
+    {
+      "id": "free",
+      "kind": "reserved",
+      "label": "Free space",
+      "size": 8124,
+      "description": "Row pointers grow down into it, and rows grow up.",
+      "unverified": true,
+      "offset": 28
+    },
+    {
+      "id": "row",
+      "kind": "data",
+      "label": "Row 1",
+      "size": 40,
+      "description": "Row header, then the column values.",
+      "unverified": true,
+      "offset": 8152
+    }
+  ]
+}

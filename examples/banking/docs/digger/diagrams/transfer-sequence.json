@@ -1,0 +1,189 @@
+{
+  "id": "transfer-sequence",
+  "type": "sequence",
+  "title": "Sending money, including failures",
+  "description": "The steps of one transfer, with the three tries and what happens when all of them fail.",
+  "question": "What happens in order when a transfer fails?",
+  "participants": [
+    {
+      "id": "customer",
+      "kind": "person",
+      "label": "Customer",
+      "description": "Sends the money."
+    },
+    {
+      "id": "web",
+      "kind": "container",
+      "label": "Web app",
+      "description": "Shows the result.",
+      "source": [
+        "web/src/api.js:3"
+      ]
+    },
+    {
+      "id": "backend",
+      "kind": "container",
+      "label": "Backend",
+      "description": "Creates the transfer.",
+      "tech": "Node.js",
+      "source": [
+        "backend/src/transfers.js:8"
+      ]
+    },
+    {
+      "id": "db",
+      "kind": "database",
+      "label": "Database",
+      "description": "Stores the state.",
+      "tech": "PostgreSQL",
+      "source": [
+        "backend/src/db.js:8"
+      ]
+    },
+    {
+      "id": "core",
+      "kind": "external",
+      "label": "Core bank",
+      "description": "Moves the money.",
+      "source": [
+        "backend/src/corebank.js:10"
+      ]
+    },
+    {
+      "id": "email",
+      "kind": "external",
+      "label": "Email service",
+      "description": "Tells the customer.",
+      "source": [
+        "backend/src/email.js:4"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "from": "customer",
+      "to": "web",
+      "label": "Send money",
+      "kind": "call",
+      "source": [
+        "web/src/api.js:3"
+      ]
+    },
+    {
+      "from": "web",
+      "to": "backend",
+      "label": "Create transfer",
+      "kind": "call",
+      "tech": "POST /api/transfers",
+      "source": [
+        "web/src/api.js:3"
+      ]
+    },
+    {
+      "from": "backend",
+      "to": "db",
+      "label": "Save as pending",
+      "kind": "call",
+      "source": [
+        "backend/src/transfers.js:9"
+      ]
+    },
+    {
+      "block": "retry",
+      "label": "Up to 3 tries, with no wait between them",
+      "steps": [
+        {
+          "from": "backend",
+          "to": "core",
+          "label": "Move money",
+          "kind": "call",
+          "source": [
+            "backend/src/transfers.js:12"
+          ]
+        },
+        {
+          "block": "alt",
+          "label": "the core bank accepts",
+          "steps": [
+            {
+              "from": "core",
+              "to": "backend",
+              "label": "Reference",
+              "kind": "reply"
+            },
+            {
+              "from": "backend",
+              "to": "db",
+              "label": "Save as sent",
+              "kind": "call",
+              "source": [
+                "backend/src/transfers.js:13"
+              ]
+            }
+          ],
+          "else": [
+            {
+              "label": "the core bank fails and tries are left",
+              "steps": [
+                {
+                  "from": "core",
+                  "to": "backend",
+                  "label": "Error",
+                  "kind": "reply"
+                },
+                {
+                  "from": "backend",
+                  "to": "backend",
+                  "label": "Try again",
+                  "kind": "call",
+                  "source": [
+                    "backend/src/transfers.js:10"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "from": "backend",
+      "to": "email",
+      "label": "Transfer sent",
+      "kind": "async",
+      "source": [
+        "backend/src/transfers.js:23"
+      ]
+    },
+    {
+      "from": "backend",
+      "to": "web",
+      "label": "Transfer",
+      "kind": "reply"
+    },
+    {
+      "block": "failure",
+      "label": "all three tries fail, so the two steps above are skipped",
+      "steps": [
+        {
+          "from": "backend",
+          "to": "db",
+          "label": "Save as failed",
+          "kind": "call",
+          "source": [
+            "backend/src/transfers.js:17"
+          ]
+        },
+        {
+          "from": "backend",
+          "to": "web",
+          "label": "Error, no email is sent",
+          "kind": "reply",
+          "source": [
+            "backend/src/transfers.js:18"
+          ]
+        }
+      ]
+    }
+  ]
+}
