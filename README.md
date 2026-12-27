@@ -237,6 +237,11 @@ node scripts/digger.mjs serve --project examples/banking
 
 The design is in [plan/PLAN.md](plan/PLAN.md) and [plan/QUEUE.md](plan/QUEUE.md).
 
+### Licence
+
+[MIT](LICENSE). The two libraries in [web/vendor](web/vendor) keep their own licences: elkjs is EPL-2.0
+and marked is MIT.
+
 ## Watch and read
 
 - [Visualising software architecture with the C4 model][brown], Simon Brown. How to draw maps that
