@@ -2,7 +2,7 @@ import { api, el } from './net.js';
 import { esc, FONT, SOFT, INK, wrap, textLines } from './charts/common.js';
 import { TYPES, NODE_KINDS } from '/kinds.js';
 
-const tip = document.getElementById('tip'), SVG = 'http://www.w3.org/2000/svg', MAX_H = 680, READABLE = 0.85;
+const tip = document.getElementById('tip'), SVG = 'http://www.w3.org/2000/svg', MAX_H = 680, MAX_W = 1000, READABLE = 0.85;
 let pinned = null; // the figure that owns the pinned tooltip
 export function unpin() { pinned?.focusOn(null); pinned = null; tip.hidden = true; tip.classList.remove('pinned'); }
 document.addEventListener('pointerdown', (e) => { if (pinned && !tip.contains(e.target) && !e.target.closest?.('[data-item]')) unpin(); });
@@ -14,17 +14,17 @@ export class Figure {
     Object.assign(this, { key, feature, number, hooks, z: { s: 1, x: 0, y: 0 }, pending: null, trail: null });
     this.node = el('figure', { 'aria-label': 'Diagram' });
     this.node.addEventListener('keydown', (e) => this.onKey(e));
-    new ResizeObserver(() => { const w = this.node.clientWidth; if (this.view && w && w !== this.lastW) { this.lastW = w; this.fit(true); clearTimeout(this.relay); if (!document.fullscreenElement && Math.abs(w - 18 - this.laidOutFor) > 150) this.relay = setTimeout(() => this.load(), 250); } }).observe(this.node);
+    new ResizeObserver(() => { const w = this.node.clientWidth; if (this.view && w && w !== this.lastW) { this.lastW = w; this.fit(true); } }).observe(this.node);
     document.addEventListener('fullscreenchange', () => { if (this.view) { const on = document.fullscreenElement === this.node; if (on) this.node.append(tip); else document.body.append(tip); requestAnimationFrame(() => this.fit(true)); } });
   }
   async load(key = this.key) {
     const turn = (this.turn = (this.turn ?? 0) + 1);
     try {
       const r = await api('GET', 'diagram', { id: key, feature: key.includes('/') ? null : this.feature });
-      const { render } = await renderers[TYPES[r.diagram.type]?.renderer ?? 'graph'](), width = this.node.clientWidth - 18, chart = await render(r.diagram, Math.max(width, 300));
+      const { render } = await renderers[TYPES[r.diagram.type]?.renderer ?? 'graph'](), chart = await render(r.diagram);
       if (turn !== this.turn) return;
       if (pinned === this) unpin();
-      const moved = this.shown !== r.key; Object.assign(this, { laidOutFor: width, key: r.key, shown: r.key, data: r, chart, text: JSON.stringify(r) }); this.draw(); if (moved) this.hooks.onMove?.(this);
+      const moved = this.shown !== r.key; Object.assign(this, { key: r.key, shown: r.key, data: r, chart, text: JSON.stringify(r) }); this.draw(); if (moved) this.hooks.onMove?.(this);
     } catch (e) {
       if (turn !== this.turn || (e.offline && this.view)) return;
       this.view = null; this.node.replaceChildren(el('div', { className: 'note bad' }, `This diagram can't be drawn: ${e.message}`));
@@ -68,10 +68,12 @@ export class Figure {
   }
   fit(first = false) {
     const full = document.fullscreenElement === this.node, w = this.svg.clientWidth || this.node.clientWidth - 18, c = this.chart;
+    // The pane is full width so there is room to zoom and drag, but the chart itself stays modest.
+    const roomy = full ? Infinity : Math.max(READABLE, MAX_W / c.width);
     // First view: keep text readable and let the page scroll. "Fit" shows the whole chart in the same frame.
     if (full) this.svg.setAttribute('height', window.innerHeight - 230);
-    else if (first) { const s = Math.min(1, w / c.width, Math.max(READABLE, MAX_H / c.height)); this.svg.setAttribute('height', Math.max(120, Math.min(1200, c.height * s))); }
-    const wide = w / c.width, s = Math.min(first && !full ? 1 : 1.6, wide, first && !full ? Infinity : +this.svg.getAttribute('height') / c.height, first && !full ? Math.max(READABLE, MAX_H / c.height) : Infinity);
+    else if (first) { const s = Math.min(1, roomy, w / c.width, Math.max(READABLE, MAX_H / c.height)); this.svg.setAttribute('height', Math.max(120, Math.min(1200, c.height * s))); }
+    const wide = w / c.width, s = Math.min(full ? 1.6 : 1, roomy, wide, first && !full ? Infinity : +this.svg.getAttribute('height') / c.height, first && !full ? Math.max(READABLE, MAX_H / c.height) : Infinity);
     const H = +this.svg.getAttribute('height'); this.z = { s, x: Math.max(0, (w - c.width * s) / 2), y: Math.max(0, (H - c.height * s) / 2) }; this.apply();
     const l = this.chart.legend(Math.max(200, w - 4)); this.legendSvg.innerHTML = l.svg; this.legendSvg.setAttribute('height', l.height); this.legendSvg.setAttribute('width', '100%');
   }

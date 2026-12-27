@@ -82,8 +82,11 @@ it('a chart inside an answer draws once and stays', {}, async ({ p, page, open }
   await open('overview'); await page.locator('#ask > button').click(); await page.fill('#ask textarea', 'What if a transfer fails?'); await page.keyboard.press('Control+Enter'); const r = await until(() => take(p), 'q'); await p.run('answer', r.id, '--file', p.write('a.md', 'It is retried.\n\n{{diagram:transfer-sequence}}\n')); const chart = page.locator('.qa[data-answer] svg.view'); await chart.waitFor();
   await chart.evaluate((e) => { e.dataset.same = '1'; }); await page.locator('#ask > button').click(); await page.fill('#ask textarea', 'Another?'); await page.keyboard.press('Control+Enter'); await page.locator('[data-live]').waitFor(); await sleep(1500); assert.equal(await chart.getAttribute('data-same'), '1'); await page.hover('.qa svg.view [data-item="p:core"]'); assert.match(await page.locator('#tip').textContent(), /Core bank/);
 });
-it('uses the full width, lays charts out for it, and does not overscroll', {}, async ({ page, open }) => {
-  const shape = async () => page.evaluate(() => { const b = document.querySelector('svg.view .body').getBBox(), f = document.querySelector('figure').getBoundingClientRect(); return { ratio: b.width / b.height, right: innerWidth - f.right, wide: f.width }; });
-  await page.setViewportSize({ width: 1800, height: 900 }); await open('d/containers'); const wide = await shape(); assert.ok(wide.right < 45 && wide.wide > 1450, JSON.stringify(wide)); assert.ok(wide.ratio > 1, 'sideways on a wide screen'); assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none');
-  await page.setViewportSize({ width: 1000, height: 900 }); await sleep(900); assert.ok((await shape()).ratio < 1, 'top to bottom again when narrow');
+it('the pane is full width, the chart is not, and the page does not overscroll', {}, async ({ page, open }) => {
+  await page.setViewportSize({ width: 1800, height: 900 });
+  for (const id of ['context', 'containers', 'backend-components', 'transfer-states', 'deployment', 'transfer-data']) {
+    await open('d/' + id); const m = await page.evaluate(() => { const v = document.querySelector('svg.view').getBoundingClientRect(), b = document.querySelector('svg.view .body').getBoundingClientRect(); return { pane: v.width, right: innerWidth - v.right, chart: b.width, middle: Math.abs(b.x + b.width / 2 - v.x - v.width / 2) }; });
+    assert.ok(m.pane > 1450 && m.right < 45, id + JSON.stringify(m)); assert.ok(m.chart < 1100 && m.middle < 30, id + JSON.stringify(m));
+  }
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none');
 });
