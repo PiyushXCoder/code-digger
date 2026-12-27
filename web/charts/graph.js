@@ -2,21 +2,21 @@ import { NODE_KINDS, LINES, MARKS, INK, SOFT, wrap, measure, textLines, arrow, t
 import { TYPES, isBoundary } from '/kinds.js';
 
 let elk;
-const PAD = 12, WIDTH = 190;
+const PAD = 12, WIDTH = 190, SIDE_WIDTH = 156;
 /** Which boxes can open a lower level: the C4 kind for this level, or any box that already has one. */
 export const canOpen = (d, n) => Boolean(n.child) || (NODE_KINDS[n.kind]?.opens === d.type && n.status !== 'removed');
 
-function box(d, n) {
+function box(d, n, WIDE) {
   const k = NODE_KINDS[n.kind];
   if (k.shape === 'start' || k.shape === 'end') return { n, k, w: 22, h: 22 };
-  const inner = WIDTH - 2 * PAD;
+  const inner = WIDE - 2 * PAD;
   const name = wrap((n.unverified ? '? ' : '') + n.label, inner - (canOpen(d, n) ? 18 : 0), 13, true, 3);
   const tech = n.tech ? wrap(`[${n.tech}]`, inner, 11, false, 2) : [];
   const members = (n.members ?? []).slice(0, 10).map((m) => wrap(m, inner, 11, false, 1)[0]); if ((n.members?.length ?? 0) > 10) members.push('…');
   const desc = members.length ? [] : wrap(n.description, inner, 11.5, false, 4);
   const top = (k.shape === 'person' ? 22 : k.shape === 'cylinder' ? 18 : 0) + (n.status ? 14 : 0);
   const h = top + PAD + name.length * 17 + tech.length * 15 + (desc.length ? 5 + desc.length * 15 : 0) + (members.length ? 12 + members.length * 15 : 0) + PAD - 4;
-  return { n, k, w: WIDTH, h, top, name, tech, desc, members };
+  return { n, k, w: WIDE, h, top, name, tech, desc, members };
 }
 function drawBox(b, x, y, openable) {
   const { n, k, w, h } = b, cx = x + w / 2, removed = n.status === 'removed', extra = removed || n.unverified ? ' stroke-dasharray="3 3"' : '';
@@ -37,28 +37,34 @@ function drawBox(b, x, y, openable) {
   return s;
 }
 
-export async function render(d) {
+export async function render(d, width = 940) {
   elk ??= new window.ELK();
-  const boxes = new Map(d.nodes.map((n) => [n.id, isBoundary(n.kind) ? { n, k: NODE_KINDS[n.kind], boundary: true } : box(d, n)]));
-  const labelOf = (e) => [...wrap((e.unverified ? '? ' : '') + (e.status ? `${e.status.toUpperCase()}: ` : '') + e.label, 130, 11.5), ...(e.tech ? wrap(`[${e.tech}]`, 130, 10.5) : [])];
-  const labels = d.edges.map(labelOf), names = d.edges.map((e) => labelOf({ ...e, tech: null }).length);
-  const build = (parent) => d.nodes.filter((n) => (n.parent ?? null) === parent).map((n) => {
-    const b = boxes.get(n.id);
-    if (!b.boundary) return { id: 'n:' + n.id, width: b.w, height: b.h };
-    const title = `${n.label}${n.tech ? ` [${n.tech}]` : ''}`, min = measure(title, 12, true) + 40;
-    const kids = build(n.id);
-    return kids.length ? { id: 'n:' + n.id, children: kids, layoutOptions: { 'elk.padding': '[top=40,left=22,bottom=22,right=22]', 'elk.nodeSize.constraints': 'MINIMUM_SIZE', 'elk.nodeSize.minimum': `(${min},60)` } } : { id: 'n:' + n.id, width: Math.max(min, 180), height: 60 };
-  });
-  const layout = (direction) => elk.layout({ id: 'root', children: build(null), layoutOptions: {
-    'elk.algorithm': 'layered', 'elk.direction': direction, 'elk.hierarchyHandling': 'INCLUDE_CHILDREN', 'elk.edgeRouting': 'ORTHOGONAL',
-    'elk.spacing.nodeNode': '46', 'elk.layered.spacing.nodeNodeBetweenLayers': '28', 'elk.spacing.edgeNode': '22', 'elk.spacing.edgeEdge': '16', 'elk.layered.spacing.edgeNodeBetweenLayers': '16', 'elk.layered.spacing.edgeEdgeBetweenLayers': '14',
-    'elk.spacing.edgeLabel': '5', 'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX', 'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES', 'elk.json.shapeCoords': 'ROOT', 'elk.json.edgeCoords': 'ROOT', 'elk.padding': '[top=16,left=16,bottom=16,right=16]' },
-    edges: d.edges.map((e, i) => ({ id: 'e:' + i, sources: ['n:' + e.from], targets: ['n:' + e.to],
-      labels: [{ text: ' ', width: Math.max(...labels[i].map((l) => measure(l, 11.5, Boolean(e.status)))) + 8, height: labels[i].length * 14 + 4, layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' } }] })) });
-  // Top to bottom reads best. Use left to right only when it keeps the text clearly larger.
-  const scale = (o) => Math.min(1, 940 / o.width, 680 / o.height);
-  let out = await layout('DOWN');
-  if (scale(out) < 0.85) { const side = await layout('RIGHT'); if (scale(side) > scale(out) * 1.1) out = side; }
+  // Sideways, every box and label adds to the width, so both are narrower there.
+  const layout = async (direction) => {
+    const side = direction === 'RIGHT', room = side ? 84 : 130;
+    const boxes = new Map(d.nodes.map((n) => [n.id, isBoundary(n.kind) ? { n, k: NODE_KINDS[n.kind], boundary: true } : box(d, n, side ? SIDE_WIDTH : WIDTH)]));
+    const labelOf = (e) => [...wrap((e.unverified ? '? ' : '') + (e.status ? `${e.status.toUpperCase()}: ` : '') + e.label, room, 11.5, Boolean(e.status)), ...(e.tech ? wrap(`[${e.tech}]`, room, 10.5) : [])];
+    const labels = d.edges.map(labelOf), names = d.edges.map((e) => labelOf({ ...e, tech: null }).length);
+    const build = (parent) => d.nodes.filter((n) => (n.parent ?? null) === parent).map((n) => {
+      const b = boxes.get(n.id);
+      if (!b.boundary) return { id: 'n:' + n.id, width: b.w, height: b.h };
+      const title = `${n.label}${n.tech ? ` [${n.tech}]` : ''}`, min = measure(title, 12, true) + 40;
+      const kids = build(n.id);
+      return kids.length ? { id: 'n:' + n.id, children: kids, layoutOptions: { 'elk.padding': '[top=40,left=22,bottom=22,right=22]', 'elk.nodeSize.constraints': 'MINIMUM_SIZE', 'elk.nodeSize.minimum': `(${min},60)` } } : { id: 'n:' + n.id, width: Math.max(min, 180), height: 60 };
+    });
+    const out = await elk.layout({ id: 'root', children: build(null), layoutOptions: {
+      'elk.algorithm': 'layered', 'elk.direction': direction, 'elk.hierarchyHandling': 'INCLUDE_CHILDREN', 'elk.edgeRouting': 'ORTHOGONAL',
+      'elk.spacing.nodeNode': '46', 'elk.layered.spacing.nodeNodeBetweenLayers': side ? '18' : '28', 'elk.spacing.edgeNode': '22', 'elk.spacing.edgeEdge': '16', 'elk.layered.spacing.edgeNodeBetweenLayers': side ? '10' : '16', 'elk.layered.spacing.edgeEdgeBetweenLayers': '14',
+      'elk.spacing.edgeLabel': '5', 'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX', 'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES', 'elk.json.shapeCoords': 'ROOT', 'elk.json.edgeCoords': 'ROOT', 'elk.padding': '[top=16,left=16,bottom=16,right=16]' },
+      edges: d.edges.map((e, i) => ({ id: 'e:' + i, sources: ['n:' + e.from], targets: ['n:' + e.to],
+        labels: [{ text: ' ', width: Math.max(...labels[i].map((l) => measure(l, 11.5, Boolean(e.status)))) + 8, height: labels[i].length * 14 + 4, layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' } }] })) });
+    return { out, boxes, labels, names };
+  };
+  // Top to bottom reads best. Go left to right when that avoids scrolling and the text stays readable.
+  const scale = ({ out }) => Math.min(1, width / out.width, 680 / out.height);
+  let best = await layout('DOWN');
+  if (scale(best) < 0.85) { const side = await layout('RIGHT'); if (scale(side) >= 0.75 || scale(side) > scale(best) * 1.1) best = side; }
+  const { out, boxes, labels, names } = best;
 
   const at = new Map(); (function walk(list) { for (const c of list ?? []) { at.set(c.id, c); walk(c.children); } })(out.children);
   const items = new Map(); let back = '', lines = '', front = '', texts = '';

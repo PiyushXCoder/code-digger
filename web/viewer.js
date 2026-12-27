@@ -14,17 +14,17 @@ export class Figure {
     Object.assign(this, { key, feature, number, hooks, z: { s: 1, x: 0, y: 0 }, pending: null, trail: null });
     this.node = el('figure', { 'aria-label': 'Diagram' });
     this.node.addEventListener('keydown', (e) => this.onKey(e));
-    new ResizeObserver(() => { const w = this.node.clientWidth; if (this.view && w && w !== this.lastW) { this.lastW = w; this.fit(true); } }).observe(this.node);
+    new ResizeObserver(() => { const w = this.node.clientWidth; if (this.view && w && w !== this.lastW) { this.lastW = w; this.fit(true); clearTimeout(this.relay); if (!document.fullscreenElement && Math.abs(w - 18 - this.laidOutFor) > 150) this.relay = setTimeout(() => this.load(), 250); } }).observe(this.node);
     document.addEventListener('fullscreenchange', () => { if (this.view) { const on = document.fullscreenElement === this.node; if (on) this.node.append(tip); else document.body.append(tip); requestAnimationFrame(() => this.fit(true)); } });
   }
   async load(key = this.key) {
     const turn = (this.turn = (this.turn ?? 0) + 1);
     try {
       const r = await api('GET', 'diagram', { id: key, feature: key.includes('/') ? null : this.feature });
-      const { render } = await renderers[TYPES[r.diagram.type]?.renderer ?? 'graph'](), chart = await render(r.diagram);
+      const { render } = await renderers[TYPES[r.diagram.type]?.renderer ?? 'graph'](), width = this.node.clientWidth - 18, chart = await render(r.diagram, Math.max(width, 300));
       if (turn !== this.turn) return;
       if (pinned === this) unpin();
-      const moved = this.shown !== r.key; Object.assign(this, { key: r.key, shown: r.key, data: r, chart, text: JSON.stringify(r) }); this.draw(); if (moved) this.hooks.onMove?.(this);
+      const moved = this.shown !== r.key; Object.assign(this, { laidOutFor: width, key: r.key, shown: r.key, data: r, chart, text: JSON.stringify(r) }); this.draw(); if (moved) this.hooks.onMove?.(this);
     } catch (e) {
       if (turn !== this.turn || (e.offline && this.view)) return;
       this.view = null; this.node.replaceChildren(el('div', { className: 'note bad' }, `This diagram can't be drawn: ${e.message}`));
