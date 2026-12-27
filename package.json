@@ -1,0 +1,7 @@
+{
+  "name": "code-digger",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test --test-force-exit --test-timeout=60000 tests/*.test.mjs" }
+}
