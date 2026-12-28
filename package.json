@@ -6,7 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test --test-force-exit --test-timeout=60000 tests/*.test.mjs"
+    "test": "node --test --test-force-exit --test-timeout=180000 tests/*.test.mjs"
   },
   "license": "MIT"
 }

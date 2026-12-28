@@ -199,7 +199,7 @@ fix that before adding more diagram types.
 
 ## Not in the first version
 
-Drag-to-edit diagrams, hosting or accounts, comments, dark mode, PDF export.
+Drag-to-edit diagrams, hosting or accounts, comments, PDF export.
 
 ## Decisions
 

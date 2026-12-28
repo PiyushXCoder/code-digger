@@ -2,7 +2,9 @@ import { api, el } from './net.js';
 import { esc, FONT, SOFT, INK, wrap, textLines } from './charts/common.js';
 import { TYPES, NODE_KINDS } from '/kinds.js';
 
-const tip = document.getElementById('tip'), SVG = 'http://www.w3.org/2000/svg', MAX_H = 680, MAX_W = 1000, READABLE = 0.85;
+const tip = document.getElementById('tip'), SVG = 'http://www.w3.org/2000/svg', MAX_H = 680, MAX_W = 1000, READABLE = 0.85, MIN_H = 120;
+// On the page a chart follows the theme. The drawing itself, and so a download, stays light.
+const themed = (svg) => svg.replace(/(fill|stroke)="#([0-9a-f]+)"/g, '$1="var(--c$2,#$2)"');
 let pinned = null; // the figure that owns the pinned tooltip
 export function unpin() { pinned?.focusOn(null); pinned = null; tip.hidden = true; tip.classList.remove('pinned'); }
 document.addEventListener('pointerdown', (e) => { if (pinned && !tip.contains(e.target) && !e.target.closest?.('[data-item]')) unpin(); });
@@ -24,7 +26,7 @@ export class Figure {
       const { render } = await renderers[TYPES[r.diagram.type]?.renderer ?? 'graph'](), chart = await render(r.diagram);
       if (turn !== this.turn) return;
       if (pinned === this) unpin();
-      const moved = this.shown !== r.key; Object.assign(this, { key: r.key, shown: r.key, data: r, chart, text: JSON.stringify(r) }); this.draw(); if (moved) this.hooks.onMove?.(this);
+      const moved = this.shown !== r.key; if (moved) this.tall = null; Object.assign(this, { key: r.key, shown: r.key, data: r, chart, text: JSON.stringify(r) }); this.draw(); if (moved) this.hooks.onMove?.(this);
     } catch (e) {
       if (turn !== this.turn || (e.offline && this.view)) return;
       this.view = null; this.node.replaceChildren(el('div', { className: 'note bad' }, `This diagram can't be drawn: ${e.message}`));
@@ -46,7 +48,7 @@ export class Figure {
     const crumbs = up.length ? el('div', { className: 'crumbs' }, up.flatMap((a) => [el('button', { className: 'link', onclick: () => this.load(a.key) }, a.title), ' › ']), d.title) : null;
     const btn = (label, title, fn) => el('button', { title, 'aria-label': title, onclick: fn }, label);
     this.svg = document.createElementNS(SVG, 'svg'); this.svg.setAttribute('class', 'view'); this.svg.setAttribute('role', 'group'); this.svg.setAttribute('aria-label', d.title);
-    this.svg.innerHTML = `<g class="body">${this.chart.svg}</g>${this.chart.header ? `<g class="header">${this.chart.header}</g>` : ''}`;
+    this.svg.innerHTML = themed(`<g class="body">${this.chart.svg}</g>${this.chart.header ? `<g class="header">${this.chart.header}</g>` : ''}`);
     this.view = this.svg;
     this.legendSvg = document.createElementNS(SVG, 'svg'); this.legendSvg.setAttribute('class', 'legend'); this.legendSvg.setAttribute('role', 'img'); this.legendSvg.setAttribute('aria-label', 'Legend');
     this.wait = el('div', { className: 'waiting', hidden: true });
@@ -57,10 +59,23 @@ export class Figure {
       el('div', { className: 'head' }, el('b', {}, d.title), crumbs, el('div', { className: 'tools' },
         btn('−', 'Zoom out', () => this.zoom(1 / 1.25)), btn('+', 'Zoom in', () => this.zoom(1.25)), btn('Fit', 'Fit the whole chart', () => this.fit()), btn('Full screen', 'Full screen', () => (document.fullscreenElement ? document.exitFullscreen() : this.node.requestFullscreen())), btn('SVG', 'Download as SVG', () => this.download()),
         btn('Ask', 'Ask about this diagram', () => this.hooks.ask({ diagram: this.key, label: d.title })))),
-      el('p', { className: 'desc' }, d.description), ...notes, this.svg, this.legendSvg, this.wait,
+      el('p', { className: 'desc' }, d.description), ...notes, this.svg, this.grip(), this.legendSvg, this.wait,
       el('figcaption', {}, el('b', {}, `Figure ${this.number}. `), `${TYPES[d.type].name}. Answers: ${d.question}`)].filter(Boolean));
     this.events(); this.fit(true); this.showPending();
   }
+  /** The bar under the chart: drag it, or use the arrow keys, to change the height. Double-click puts it back. */
+  grip() {
+    const g = this.bar = el('div', { className: 'grip', tabIndex: 0, title: 'Drag to change the height. Double-click to reset.', role: 'separator', 'aria-orientation': 'horizontal', 'aria-label': 'Chart height', 'aria-valuemin': MIN_H });
+    let from = null; const height = () => +this.svg.getAttribute('height');
+    g.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); g.focus({ preventScroll: true }); g.setPointerCapture(e.pointerId); from = { y: e.pageY, h: height() }; });
+    g.addEventListener('pointermove', (e) => { if (!from) return; this.setHeight(from.h + e.pageY - from.y); if (e.clientY > innerHeight - 40) scrollBy(0, 16); });
+    for (const t of ['pointerup', 'pointercancel']) g.addEventListener(t, () => { from = null; });
+    g.addEventListener('dblclick', () => { this.tall = null; this.fit(true); });
+    g.addEventListener('keydown', (e) => { const by = { ArrowDown: 40, ArrowUp: -40, PageDown: 200, PageUp: -200 }[e.key]; if (by) { e.preventDefault(); e.stopPropagation(); this.setHeight(height() + by); } });
+    return g;
+  }
+  /** Only the frame changes. The chart keeps its zoom and place. */
+  setHeight(h) { this.tall = Math.max(MIN_H, Math.round(h)); this.svg.setAttribute('height', this.tall); this.bar.setAttribute('aria-valuenow', this.tall); }
   apply() {
     const { s, x, y } = this.z; this.svg.querySelector('.body').setAttribute('transform', `translate(${x} ${y}) scale(${s})`);
     // Keep participant names in sight while the rest is dragged up.
@@ -72,10 +87,10 @@ export class Figure {
     const roomy = full ? Infinity : Math.max(READABLE, MAX_W / c.width);
     // First view: keep text readable and let the page scroll. "Fit" shows the whole chart in the same frame.
     if (full) this.svg.setAttribute('height', window.innerHeight - 230);
-    else if (first) { const s = Math.min(1, roomy, w / c.width, Math.max(READABLE, MAX_H / c.height)); this.svg.setAttribute('height', Math.max(120, Math.min(1200, c.height * s))); }
+    else if (first) { const s = Math.min(1, roomy, w / c.width, Math.max(READABLE, MAX_H / c.height)); this.svg.setAttribute('height', this.tall ?? Math.max(MIN_H, Math.min(1200, c.height * s))); }
     const wide = w / c.width, s = Math.min(full ? 1.6 : 1, roomy, wide, first && !full ? Infinity : +this.svg.getAttribute('height') / c.height, first && !full ? Math.max(READABLE, MAX_H / c.height) : Infinity);
-    const H = +this.svg.getAttribute('height'); this.z = { s, x: Math.max(0, (w - c.width * s) / 2), y: Math.max(0, (H - c.height * s) / 2) }; this.apply();
-    const l = this.chart.legend(Math.max(200, w - 4)); this.legendSvg.innerHTML = l.svg; this.legendSvg.setAttribute('height', l.height); this.legendSvg.setAttribute('width', '100%');
+    const H = +this.svg.getAttribute('height'); this.z = { s, x: Math.max(0, (w - c.width * s) / 2), y: Math.max(0, (H - c.height * s) / 2) }; this.apply(); this.bar.setAttribute('aria-valuenow', Math.round(H));
+    const l = this.chart.legend(Math.max(200, w - 4)); this.legendSvg.innerHTML = themed(l.svg); this.legendSvg.setAttribute('height', l.height); this.legendSvg.setAttribute('width', '100%');
   }
   zoom(by, px = this.svg.clientWidth / 2, py = +this.svg.getAttribute('height') / 2) {
     const z = this.z, s = Math.min(5, Math.max(0.15, z.s * by)), k = s / z.s; this.z = { s, x: px - (px - z.x) * k, y: py - (py - z.y) * k }; this.apply();

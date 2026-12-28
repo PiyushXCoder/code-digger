@@ -90,3 +90,34 @@ it('the pane is full width, the chart is not, and the page does not overscroll',
   }
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none');
 });
+it('dark mode: follows the system, can be chosen and is remembered; every chart colour changes; downloads stay light', {}, async ({ page, open }) => {
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+  await page.emulateMedia({ colorScheme: 'dark' }); await open('d/containers'); assert.equal(await theme(), 'dark');
+  await page.emulateMedia({ colorScheme: 'light' }); await until(async () => (await theme()) === 'light', 'follows the system');
+  await page.selectOption('#theme', 'dark'); await page.reload(); await page.waitForSelector('svg.view'); assert.equal(await theme(), 'dark'); assert.equal(await page.inputValue('#theme'), 'dark');
+  for (const key of ['context', 'containers', 'backend-components', 'transfer-states', 'deployment', 'transfer-data', 'transfer-sequence', 'tcp-header', 'heap-page']) {
+    await open('d/' + key); const r = await page.evaluate(() => {
+      const lum = (c) => { const v = c.match(/[\d.]+/g).slice(0, 3).map((n) => { n /= 255; return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+      const css = getComputedStyle(document.documentElement), bg = getComputedStyle(document.body).backgroundColor, fixed = [], dim = [];
+      for (const e of document.querySelectorAll('.view *, .legend *')) for (const a of ['fill', 'stroke']) {
+        const v = e.getAttribute(a) ?? ''; if (v.startsWith('#')) fixed.push(v); const n = /^var\((--c\w+)/.exec(v)?.[1]; if (n && !css.getPropertyValue(n)) fixed.push(n);
+      }
+      // Text against the nearest shape drawn behind it in the same group
+      for (const t of document.querySelectorAll('.view text, .legend text')) {
+        const shape = t.closest('.legend') ? null : [...t.parentNode.querySelectorAll(':scope > rect, :scope > path.edge-of')].filter((s) => (s.compareDocumentPosition(t) & 4) && !['none', 'transparent'].includes(getComputedStyle(s).fill) && s.getAttribute('fill-opacity') !== '0').filter((s) => { const a = s.getBBox(), b = t.getBBox(); return b.x >= a.x - 2 && b.x + b.width <= a.x + a.width + 2 && b.y >= a.y - 3 && b.y + b.height <= a.y + a.height + 3; }).at(-1);
+        const [x, y] = [lum(getComputedStyle(t).fill), lum(shape ? getComputedStyle(shape).fill : bg)].sort((m, n) => n - m), ratio = (x + 0.05) / (y + 0.05); if (ratio < 4.5) dim.push(`${t.textContent} ${ratio.toFixed(1)}`);
+      }
+      return { fixed, dim };
+    });
+    assert.deepEqual(r, { fixed: [], dim: [] }, key);
+  }
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download as SVG' }).click()]); const svg = fs.readFileSync(await file.path(), 'utf8'); assert.ok(svg.includes('#dae8fc') || svg.includes('#fff'), 'light'); assert.ok(!svg.includes('var('), 'no page variables');
+});
+it('the chart frame can be made taller by mouse or keys, keeps the zoom, survives a resize and resets', {}, async ({ page, open }) => {
+  await open('d/transfer-sequence'); const h = () => page.locator('svg.view').evaluate((e) => e.getBoundingClientRect().height), z = () => page.locator('svg.view .body').getAttribute('transform'), grip = page.locator('.grip');
+  await grip.scrollIntoViewIfNeeded(); const h0 = await h(), z0 = await z(), b = await grip.boundingBox(), x = b.x + b.width / 2, y = b.y + 7;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 100, { steps: 4 }); await page.mouse.up(); const h1 = await h(); assert.ok(Math.abs(h1 - (h0 - 100)) <= 2, `${h0} to ${h1}`);
+  await grip.focus(); for (let i = 0; i < 3; i++) await page.keyboard.press('PageDown'); assert.ok(Math.abs(await h() - (h1 + 600)) <= 2); assert.equal(await z(), z0);
+  await page.setViewportSize({ width: 1100, height: 900 }); await sleep(400); assert.ok(Math.abs(await h() - (h1 + 600)) <= 2, 'kept');
+  await page.setViewportSize({ width: 1280, height: 900 }); await sleep(400); await grip.dblclick(); assert.ok(Math.abs(await h() - h0) <= 2, 'reset');
+});
