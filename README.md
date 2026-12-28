@@ -51,13 +51,13 @@ Keep a list of words you don't know. In a big repo, half the difficulty is vocab
 Start zoomed out. You want about ten boxes, not a hundred, and each should say what it does in one
 sentence.
 
-![Map of Qdrant. A client calls the API handlers, which pass requests to storage, then to a collection, then down through shard and segment to low-level crates.](images/map.png)
+![Map of Qdrant. A client calls the API handlers, which pass requests to storage, then to a collection, then down through shard and segment to the building blocks.](images/map.png)
 
 Read a map like this in three passes:
 
 1. **The title, then the legend.** What is this a picture of? What do the colours and lines mean?
 2. **The boxes.** Say what each one does, in your own words.
-3. **The arrows.** Read each as a sentence: "*Storage* forwards point operations to *Collection*."
+3. **The arrows.** Read each as a sentence: "*Storage* passes on saves and searches to *Collection*."
 
 Without opening a file, you already know something useful. Requests enter at the top, data lives at
 the bottom, and there are only a few layers between them. You also know which folder each layer is in.
@@ -87,7 +87,7 @@ you more than what happens inside.
 A map shows what exists. It doesn't show what happens. For that, take one real action and follow it
 from start to finish. Remember the question from step 1, about storing a point? Here is the answer:
 
-![One upsert over REST. The key is checked, the handler calls a shared operation, which validates, checks limits, converts text to vectors, and updates the collection. Failures return an error.](images/request.png)
+![Saving a point, step by step. The key is checked, the handler calls a shared operation, which validates, checks limits, converts text to vectors, and updates the collection. Failures return an error.](images/request.png)
 
 Time runs down the page. Each arrow is one part asking another to do something.
 
