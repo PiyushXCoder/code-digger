@@ -121,3 +121,24 @@ it('the chart frame can be made taller by mouse or keys, keeps the zoom, survive
   await page.setViewportSize({ width: 1100, height: 900 }); await sleep(400); assert.ok(Math.abs(await h() - (h1 + 600)) <= 2, 'kept');
   await page.setViewportSize({ width: 1280, height: 900 }); await sleep(400); await grip.dblclick(); assert.ok(Math.abs(await h() - h0) <= 2, 'reset');
 });
+it('the code window closes on a click outside, not on one inside or a selection dragged out', {}, async ({ page, open }) => {
+  await open('d/backend-components'); await page.click(node('signin')); await page.locator('#tip').getByText('backend/src/signin.js:6').click(); await page.locator('#source .hit').waitFor();
+  const box = page.locator('#source'), b = await box.boundingBox(), shown = () => box.evaluate((e) => e.open);
+  const c = await box.getByRole('button', { name: 'Close' }).boundingBox(); assert.ok(b.x + b.width - c.x - c.width < 40, 'Close is on the right');
+  await page.mouse.click(b.x + 5, b.y + 5); assert.equal(await shown(), true, 'edge'); await page.locator('#source .hit').click(); assert.equal(await shown(), true, 'code');
+  await page.mouse.move(b.x + 60, b.y + 80); await page.mouse.down(); await page.mouse.move(b.x - 40, b.y + 80, { steps: 3 }); await page.mouse.up(); assert.equal(await shown(), true, 'drag');
+  await page.mouse.click(b.x - 40, b.y + 80); assert.equal(await shown(), false, 'outside');
+});
+it('code is coloured, readable in both themes, and its text is unchanged', {}, async ({ p, page, open }) => {
+  const f = path.join(p.root, 'backend/src/odd.js'), code = ['/* starts here', '   <b>& ends</b> */', 'const a = `one', '${a} two`; // done', '', 'class Box { size() { return 12; } }']; fs.writeFileSync(f, code.join('\n'));
+  fs.appendFileSync(path.join(p.root, 'docs/digger/overview.md'), '\n[odd](src:backend/src/odd.js:1-6)\n\n```js\nconst x = "<i>";\n```\n\n```nosuchlang\nconst y\n```\n');
+  await open('overview'); await page.locator('main pre .hljs-keyword').waitFor(); assert.equal(await page.locator('main pre code').first().textContent(), 'const x = "<i>";\n'); assert.equal(await page.locator('main pre .hljs-keyword').count(), 1);
+  await page.locator('[data-src$="odd.js:1-6"]').click(); await page.locator('#source .hljs-comment').first().waitFor();
+  const lines = await page.locator('#source .hit').allTextContents(); assert.deepEqual(lines.map((l) => l.slice(7).trimEnd()), code.map((l) => l.trimEnd()));
+  assert.equal(await page.locator('#source .hit').nth(1).locator('.hljs-comment').count(), 1, 'the comment carries on'); assert.equal(await page.locator('#source b:not(.head b)').count(), 0);
+  for (const t of ['light', 'dark']) { const low = await page.evaluate((t) => {
+    document.documentElement.dataset.theme = t; const css = getComputedStyle(document.documentElement), rgb = (v) => { const d = document.createElement('i'); d.style.color = css.getPropertyValue(v); document.body.append(d); const c = getComputedStyle(d).color.match(/[\d.]+/g).map(Number); d.remove(); return c; };
+    const lum = (c) => { const v = c.slice(0, 3).map((n) => { n /= 255; return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }, out = [];
+    for (const a of ['--s-word', '--s-text', '--s-num', '--s-name', '--s-type', '--s-note']) for (const b of ['--pale', '--hit']) { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((m, n) => n - m), r = (x + 0.05) / (y + 0.05); if (r < 4.5) out.push(`${t} ${a} on ${b}: ${r.toFixed(2)}`); } return out;
+  }, t); assert.deepEqual(low, []); }
+});

@@ -239,8 +239,8 @@ The design is in [plan/PLAN.md](plan/PLAN.md) and [plan/QUEUE.md](plan/QUEUE.md)
 
 ### Licence
 
-[MIT](LICENSE). The two libraries in [web/vendor](web/vendor) keep their own licences: elkjs is EPL-2.0
-and marked is MIT.
+[MIT](LICENSE). The three libraries in [web/vendor](web/vendor) keep their own licences: elkjs is
+EPL-2.0, highlight.js is BSD-3-Clause and marked is MIT.
 
 ## Watch and read
 

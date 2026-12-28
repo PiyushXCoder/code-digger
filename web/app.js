@@ -2,6 +2,7 @@ import { Marked } from '/vendor/marked.esm.js';
 import { api, el, token, startId } from './net.js';
 import { Figure, unpin } from './viewer.js';
 import { esc } from './charts/common.js';
+import { colourLines, colourBlocks } from './code.js';
 
 const $ = (id) => document.getElementById(id), main = $('main');
 const SECTIONS = ['Problem', 'How it works today', 'Proposal', 'What changes', 'Failure cases', 'Alternatives', 'Rollout', 'Open questions'];
@@ -20,13 +21,20 @@ const md = new Marked({ gfm: true, extensions: [inlineEmbed], renderer: {
   } } });
 document.addEventListener('click', (e) => { const a = e.target.closest?.('[data-src]'); if (a) { e.preventDefault(); openSource(a.dataset.src); } });
 
+// A click outside the code window closes it. The press must start outside too, so selecting text and letting go outside doesn't.
+{
+  const box = $('source'), outside = (e) => { const r = box.getBoundingClientRect(); return e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); }; let began = false;
+  box.addEventListener('pointerdown', (e) => { began = outside(e); });
+  box.addEventListener('click', (e) => { if (began && outside(e)) box.close(); began = false; });
+}
+
 async function openSource(link) {
   const box = $('source'), close = el('button', { onclick: () => box.close() }, 'Close');
   try {
-    const s = await api('GET', 'source', { link }), pre = el('pre');
-    s.lines.forEach((l, i) => { const n = s.from + i, hit = s.line && n >= s.line && n <= s.end; pre.append(el('span', { className: hit ? 'hit' : '' }, el('span', { className: 'no' }, `${String(n).padStart(5)}  `), l + (hit ? '' : '\n'), hit && !l ? ' ' : '')); });
-    box.replaceChildren(el('b', {}, s.file + (s.line ? `:${s.line}` : '')), ' ', close, pre);
-  } catch (e) { box.replaceChildren(el('p', {}, `Can't show ${link}: ${e.message}`), close); }
+    const s = await api('GET', 'source', { link }), pre = el('pre'), colour = await colourLines(s.lines, s.file);
+    s.lines.forEach((l, i) => { const n = s.from + i, hit = s.line && n >= s.line && n <= s.end; pre.append(el('span', { className: hit ? 'hit' : '' }, el('span', { className: 'no' }, `${String(n).padStart(5)}  `), colour ? el('span', { innerHTML: colour[i] }) : l, hit ? (l ? '' : ' ') : '\n')); });
+    box.replaceChildren(el('div', { className: 'head' }, el('b', {}, s.file + (s.line ? `:${s.line}` : '')), close), pre);
+  } catch (e) { box.replaceChildren(el('div', { className: 'head' }, el('span', {}, `Can't show ${link}: ${e.message}`), close)); }
   if (!box.open) box.showModal(); box.querySelector('.hit')?.scrollIntoView({ block: 'center' });
 }
 
@@ -65,7 +73,7 @@ function qaBox(r) {
   }
   const feats = [...new Set(tree.pages.map((p) => /^features\/([^/]+)/.exec(p.name)?.[1]).filter(Boolean))], here = /^features\/([^/]+)/.exec(page?.name ?? '')?.[1];
   const key = JSON.stringify([r, feats, page?.name]), old = answers.get(r.id); if (old?.key === key) return old.box;
-  const body = el('div'); body.innerHTML = md.parse(r.body);
+  const body = el('div'); body.innerHTML = md.parse(r.body); colourBlocks(body);
   const f = el('select', { 'aria-label': 'Feature' }, feats.map((x) => el('option', { value: x, selected: x === here }, x))), s = el('select', { 'aria-label': 'Section' }, SECTIONS.map((x) => el('option', {}, x)));
   const add = el('span', { hidden: true }, f, ' ', s, ' ', el('button', { onclick: () => request({ kind: 'rfc-section', page: `features/${f.value}/rfc`, section: s.value, replyTo: r.id, text: `Add this answer to "${s.value}": ${r.question}` }) }, 'Add'));
   const box = el('div', { className: 'qa', 'data-answer': r.id }, el('div', { className: 'q' }, r.question), quote, body, r.stale?.length ? el('div', { className: 'meta' }, `May be out of date. Changed since: ${r.stale.join(', ')}`) : null,
@@ -127,7 +135,7 @@ async function show() {
   if (want.startsWith('d/')) { page = { name: want, title: 'this diagram' }; article.innerHTML = `<div data-diagram="${esc(want.slice(2))}"></div>`; }
   else try {
     const p = await api('GET', 'page', { name: want }), feature = /^features\/([^/]+)\/(\w+)/.exec(want); if (route !== want) return;
-    page = { ...p, title: p.meta.title ?? /^# +(.+)$/m.exec(p.body)?.[1] ?? want }; article.innerHTML = md.parse(p.body);
+    page = { ...p, title: p.meta.title ?? /^# +(.+)$/m.exec(p.body)?.[1] ?? want }; article.innerHTML = md.parse(p.body); colourBlocks(article);
     if (!article.querySelector('h1')) article.prepend(el('h1', {}, page.title));
     if (p.stale.length) article.querySelector('h1').after(el('div', { className: 'note' }, `May be out of date. Changed since it was written: ${p.stale.join(', ')}. To update it, ask Claude: `, el('code', {}, `/code-digger update ${want}`)));
     if (feature) {
