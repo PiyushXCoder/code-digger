@@ -1,4 +1,5 @@
 import { NODE_KINDS, FIELD_KINDS, BLOCK_KINDS } from '/kinds.js';
+import { logo, LOGO } from '/logos.js';
 
 export const FONT = 'Arial, Helvetica, Liberation Sans, sans-serif';
 export const INK = '#202122', SOFT = '#54595d';
@@ -28,6 +29,12 @@ export function wrap(s, width, size = 12, bold = false, maxLines = Infinity) {
 }
 export function textLines(lines, x, y, { size = 12, bold = false, color = INK, anchor = 'middle', gap = size * 1.3, strike = false, italic = false } = {}) {
   return lines.map((l, i) => `<text x="${x}" y="${y + i * gap}" font-family="${FONT}" font-size="${size}"${bold ? ' font-weight="bold"' : ''}${italic ? ' font-style="italic"' : ''}${strike ? ' text-decoration="line-through"' : ''} fill="${color}" text-anchor="${anchor}">${esc(l)}</text>`).join('');
+}
+/** The technology line, with the product's logo in front when it has one. */
+export function techLines(lines, cx, y, l, opts = {}) {
+  if (!l || !lines.length) return textLines(lines, cx, y, { color: SOFT, ...opts });
+  const size = opts.size ?? 12, gap = opts.gap ?? size * 1.3, dx = (LOGO + 5) / 2;
+  return logo(l, cx + dx - measure(lines[0], size) / 2 - LOGO - 5, y - size / 2 - LOGO / 2 + 2) + textLines(lines.slice(0, 1), cx + dx, y, { color: SOFT, ...opts }) + textLines(lines.slice(1), cx, y + gap, { color: SOFT, ...opts });
 }
 /** Arrow heads are drawn as paths, not markers, so ids never clash between charts on one page. */
 export function arrow(x, y, angle, color, open = false) {

@@ -1,22 +1,23 @@
-import { NODE_KINDS, LINES, MARKS, INK, SOFT, wrap, measure, textLines, arrow, tag, cylinder, personIcon, legend, kindEntry, esc } from './common.js';
+import { NODE_KINDS, LINES, MARKS, INK, SOFT, wrap, measure, textLines, techLines, arrow, tag, cylinder, personIcon, legend, kindEntry, esc } from './common.js';
 import { TYPES, isBoundary } from '/kinds.js';
+import { logosFor, LOGO } from '/logos.js';
 
 let elk;
 const PAD = 12, WIDTH = 190;
 /** Which boxes can open a lower level: the C4 kind for this level, or any box that already has one. */
 export const canOpen = (d, n) => Boolean(n.child) || (NODE_KINDS[n.kind]?.opens === d.type && n.status !== 'removed');
 
-function box(d, n) {
+function box(d, n, logo) {
   const k = NODE_KINDS[n.kind];
   if (k.shape === 'start' || k.shape === 'end') return { n, k, w: 22, h: 22 };
   const inner = WIDTH - 2 * PAD;
   const name = wrap((n.unverified ? '? ' : '') + n.label, inner - (canOpen(d, n) ? 18 : 0), 13, true, 3);
-  const tech = n.tech ? wrap(`[${n.tech}]`, inner, 11, false, 2) : [];
+  const tech = n.tech ? wrap(`[${n.tech}]`, inner - (logo ? LOGO + 5 : 0), 11, false, 2) : [];
   const members = (n.members ?? []).slice(0, 10).map((m) => wrap(m, inner, 11, false, 1)[0]); if ((n.members?.length ?? 0) > 10) members.push('…');
   const desc = members.length ? [] : wrap(n.description, inner, 11.5, false, 4);
   const top = (k.shape === 'person' ? 22 : k.shape === 'cylinder' ? 18 : 0) + (n.status ? 14 : 0);
-  const h = top + PAD + name.length * 17 + tech.length * 15 + (desc.length ? 5 + desc.length * 15 : 0) + (members.length ? 12 + members.length * 15 : 0) + PAD - 4;
-  return { n, k, w: WIDTH, h, top, name, tech, desc, members };
+  const h = top + PAD + name.length * 17 + tech.length * 15 + (logo ? 5 : 0) + (desc.length ? 5 + desc.length * 15 : 0) + (members.length ? 12 + members.length * 15 : 0) + PAD - 4;
+  return { n, k, w: WIDTH, h, top, name, tech, logo, desc, members };
 }
 function drawBox(b, x, y, openable) {
   const { n, k, w, h } = b, cx = x + w / 2, removed = n.status === 'removed', extra = removed || n.unverified ? ' stroke-dasharray="3 3"' : '';
@@ -28,7 +29,7 @@ function drawBox(b, x, y, openable) {
   else s += `<rect class="edge-of" x="${x}" y="${y}" width="${w}" height="${h}" rx="${k.shape === 'round' ? 14 : k.shape === 'class' ? 0 : 3}" fill="${k.fill}" stroke="${k.line}"${extra}/>`;
   let ty = y + b.top + PAD + 9;
   s += textLines(b.name, cx, ty, { size: 13, bold: true, gap: 17, strike: removed }); ty += b.name.length * 17 - 2;
-  s += textLines(b.tech, cx, ty, { size: 11, color: SOFT, gap: 15 }); ty += b.tech.length * 15;
+  if (b.logo) ty += 3; s += techLines(b.tech, cx, ty, b.logo, { size: 11, gap: 15 }); ty += b.tech.length * 15 + (b.logo ? 2 : 0);
   if (b.members.length) { s += `<line x1="${x}" y1="${ty - 6}" x2="${x + w}" y2="${ty - 6}" stroke="${k.line}"/>`; s += textLines(b.members, x + PAD, ty + 9, { size: 11, anchor: 'start', gap: 15 }); }
   else s += textLines(b.desc, cx, ty + 5, { size: 11.5, gap: 15 });
   const tagY = k.shape === 'person' ? y + 24 : k.shape === 'cylinder' ? y + 20 : y + 4;
@@ -39,7 +40,8 @@ function drawBox(b, x, y, openable) {
 
 export async function render(d) {
   elk ??= new window.ELK();
-  const boxes = new Map(d.nodes.map((n) => [n.id, isBoundary(n.kind) ? { n, k: NODE_KINDS[n.kind], boundary: true } : box(d, n)]));
+  const logos = await logosFor(d.nodes);
+  const boxes = new Map(d.nodes.map((n) => [n.id, isBoundary(n.kind) ? { n, k: NODE_KINDS[n.kind], boundary: true } : box(d, n, logos.get(n.id))]));
   const labelOf = (e) => [...wrap((e.unverified ? '? ' : '') + (e.status ? `${e.status.toUpperCase()}: ` : '') + e.label, 130, 11.5), ...(e.tech ? wrap(`[${e.tech}]`, 130, 10.5) : [])];
   const labels = d.edges.map(labelOf), names = d.edges.map((e) => labelOf({ ...e, tech: null }).length);
   const build = (parent) => d.nodes.filter((n) => (n.parent ?? null) === parent).map((n) => {

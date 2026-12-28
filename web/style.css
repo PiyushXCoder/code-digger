@@ -60,3 +60,4 @@ figure:fullscreen { overflow: auto; padding: 16px; margin: 0; }
 .hljs-keyword, .hljs-literal, .hljs-selector-tag, .hljs-doctag, .hljs-tag .hljs-name { color: var(--s-word); }
 .hljs-string, .hljs-regexp, .hljs-addition, .hljs-char { color: var(--s-text); } .hljs-number, .hljs-symbol, .hljs-deletion, .hljs-link { color: var(--s-num); }
 .hljs-title, .hljs-section, .hljs-attr, .hljs-attribute, .hljs-selector-class, .hljs-selector-id { color: var(--s-name); } .hljs-type, .hljs-built_in, .hljs-title.class_, .hljs-variable, .hljs-template-variable { color: var(--s-type); }
+[data-theme="dark"] .chip { fill: #dfe2e6; }

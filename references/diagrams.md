@@ -67,6 +67,9 @@ does it use?"), write the sentence. Never use Mermaid or another drawing tool.
 | `state` | `start`, `state`, `end`, `boundary` |
 | `dataflow` | `process`, `store`, `external`, `person`, `queue`, `boundary` |
 
+- `tech` is what a box runs on or is made with. When that is a real product, write its usual name first: "Amazon SQS",
+  "PostgreSQL 17", "Kafka". The page then shows its small logo. There is nothing else to set, and boxes that name no
+  product stay plain. Keep the box's `label` for the job it does: "Orders queue", not "Amazon SQS".
 - `parent` puts a box inside a `boundary`, `cluster` or `network`.
 - `boundary`, `person`, `start` and `end` need no source. Everything else does.
 - `async: true` draws a dashed line: the caller does not wait.

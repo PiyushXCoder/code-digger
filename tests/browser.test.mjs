@@ -142,3 +142,12 @@ it('code is coloured, readable in both themes, and its text is unchanged', {}, a
     for (const a of ['--s-word', '--s-text', '--s-num', '--s-name', '--s-type', '--s-note']) for (const b of ['--pale', '--hit']) { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((m, n) => n - m), r = (x + 0.05) / (y + 0.05); if (r < 4.5) out.push(`${t} ${a} on ${b}: ${r.toFixed(2)}`); } return out;
   }, t); assert.deepEqual(low, []); }
 });
+it('only a box that names a real product gets a logo, and it is small and inside its box', {}, async ({ page, open }) => {
+  await open('d/containers');
+  const got = await page.evaluate(async () => { const m = await import('/logos.js'); const out = {}; for (const t of ['Amazon SQS', 'AWS SQS FIFO queue', 'Amazon S3 bucket', 'PostgreSQL 17, port 5432', 'Java 21 on AWS Fargate', 'Apache Kafka 3.7', 'Amazon Route 53', 'nginx, port 443', 'Node.js', 'Kafka client', 'S3-compatible storage', 'src/redis/client.rs', 'SQL', 'HTTPS 443', 'lib/storage', 'constructor', '']) out[t] = Boolean((await m.logosFor([{ id: 1, kind: 'container', tech: t }])).size); return out; });
+  assert.deepEqual(Object.entries(got).filter(([, v]) => v).map(([k]) => k), ['Amazon SQS', 'AWS SQS FIFO queue', 'Amazon S3 bucket', 'PostgreSQL 17, port 5432', 'Java 21 on AWS Fargate', 'Apache Kafka 3.7', 'Amazon Route 53', 'nginx, port 443']);
+  for (const key of ['containers', 'transfer-sequence', 'deployment']) {
+    await open('d/' + key); const r = await page.evaluate(() => [...document.querySelectorAll('.view image')].map((i) => { const [x, y, w, h] = i.closest('[data-box]').dataset.box.split(',').map(Number), b = i.getBBox(), t = [...i.closest('[data-box]').querySelectorAll(':scope > text')].map((e) => e.getBBox()); return { ok: b.width <= 16 && b.height <= 16 && b.x > x && b.x + b.width < x + w && b.y > y && b.y + b.height < y + h, clash: t.some((q) => q.x < b.x + b.width && q.x + q.width > b.x && q.y + 3 < b.y + b.height && q.y + q.height - 3 > b.y) }; }));
+    assert.ok(r.length >= 1, key); for (const x of r) assert.deepEqual(x, { ok: true, clash: false }, key);
+  }
+});

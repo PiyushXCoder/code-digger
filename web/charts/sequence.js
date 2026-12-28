@@ -1,7 +1,9 @@
-import { NODE_KINDS, BLOCK_KINDS, LINES, MARKS, SOFT, wrap, measure, textLines, arrow, tag, cylinder, personIcon, legend, kindEntry, esc } from './common.js';
+import { NODE_KINDS, BLOCK_KINDS, LINES, MARKS, SOFT, wrap, measure, textLines, techLines, arrow, tag, cylinder, personIcon, legend, kindEntry, esc } from './common.js';
+import { logosFor, LOGO } from '/logos.js';
 
 const BOX = 140, LABEL = 190;
-export function render(d) {
+export async function render(d) {
+  const logos = await logosFor(d.participants);
   const ps = d.participants, col = new Map(ps.map((p, i) => [p.id, i])), items = new Map(), used = ps.map((p) => kindEntry(p.kind));
   const lines = (s) => [...wrap((s.unverified ? '? ' : '') + (s.status ? `${s.status.toUpperCase()}: ` : '') + s.label, LABEL, 12), ...(s.tech ? wrap(`[${s.tech}]`, LABEL, 10.5) : [])];
   // Column gaps: wide enough for the labels between neighbours; longer calls share the space.
@@ -14,8 +16,8 @@ export function render(d) {
   } })(d.steps, 0);
   const left = 24 + depth * 12, xs = [left + BOX / 2]; gaps.forEach((g) => xs.push(xs.at(-1) + g));
   const width = xs.at(-1) + BOX / 2 + tail + depth * 12;
-  const names = ps.map((p) => wrap((p.unverified ? '? ' : '') + p.label, BOX - 16, 13, true, 2)), techs = ps.map((p) => (p.tech ? wrap(`[${p.tech}]`, BOX - 16, 10.5, false, 1) : []));
-  const bodyH = Math.max(...ps.map((p, i) => names[i].length * 16 + techs[i].length * 14 + (NODE_KINDS[p.kind].shape === 'cylinder' ? 34 : 20) + (p.status ? 14 : 0)));
+  const names = ps.map((p) => wrap((p.unverified ? '? ' : '') + p.label, BOX - 16, 13, true, 2)), techs = ps.map((p) => (p.tech ? wrap(`[${p.tech}]`, BOX - 16 - (logos.has(p.id) ? LOGO + 5 : 0), 10.5, false, 1) : [])), extra = ps.map((p) => (logos.has(p.id) ? 5 : 0));
+  const bodyH = Math.max(...ps.map((p, i) => names[i].length * 16 + techs[i].length * 14 + extra[i] + (NODE_KINDS[p.kind].shape === 'cylinder' ? 34 : 20) + (p.status ? 14 : 0)));
   const anyPerson = ps.some((p) => NODE_KINDS[p.kind].shape === 'person'), top = 12 + (anyPerson ? 21 : 0), headerHeight = top + bodyH + 10;
   let header = `<rect x="0" y="0" width="${width}" height="${headerHeight}" fill="#fff"/>`, y = headerHeight + 14, blocks = '', out = '', no = 0;
 
@@ -50,8 +52,8 @@ export function render(d) {
     const k = NODE_KINDS[p.kind], id = 'p:' + p.id, x = xs[i] - BOX / 2, shift = p.status ? 14 : 0;
     life += `<line x1="${xs[i]}" y1="${headerHeight - 10}" x2="${xs[i]}" y2="${height - 6}" stroke="${k.line}" stroke-opacity=".55"/>`;
     const shape = k.shape === 'cylinder' ? cylinder(x, top, BOX, bodyH, k) : `${k.shape === 'person' ? personIcon(xs[i], 12, k) : ''}<rect class="edge-of" x="${x}" y="${top}" width="${BOX}" height="${bodyH}" rx="${k.shape === 'person' ? 8 : 3}" fill="${k.fill}" stroke="${k.line}"/>`;
-    const th = names[i].length * 16 + techs[i].length * 14, ty = top + shift + (bodyH - shift - th) / 2 + 12 + (k.shape === 'cylinder' ? 6 : 0);
-    header += `<g data-item="${esc(id)}" data-box="${x},${top},${BOX},${bodyH}" tabindex="0" role="button" aria-label="${esc(`${p.label}, ${k.name}`)}">${shape}${textLines(names[i], xs[i], ty, { size: 13, bold: true, gap: 16 })}${textLines(techs[i], xs[i], ty + names[i].length * 16, { size: 10.5, color: SOFT })}${tag(p.status, x + BOX - 3, top + 3)}</g>`;
+    const th = names[i].length * 16 + techs[i].length * 14 + extra[i], ty = top + shift + (bodyH - shift - th) / 2 + 12 + (k.shape === 'cylinder' ? 6 : 0);
+    header += `<g data-item="${esc(id)}" data-box="${x},${top},${BOX},${bodyH}" tabindex="0" role="button" aria-label="${esc(`${p.label}, ${k.name}`)}">${shape}${textLines(names[i], xs[i], ty, { size: 13, bold: true, gap: 16 })}${techLines(techs[i], xs[i], ty + names[i].length * 16 + (extra[i] ? 3 : 0), logos.get(p.id), { size: 10.5 })}${tag(p.status, x + BOX - 3, top + 3)}</g>`;
     const mine = [...items.values()].filter((v) => v.id.startsWith('s:') && v.near.includes(id));
     items.set(id, { id, node: p.id, title: p.label, kind: k.name, tech: p.tech, description: p.description, source: p.source, unverified: p.unverified, status: p.status, near: mine.flatMap((v) => [v.id, ...v.near]), links: mine.map((v) => v.title) });
   });
