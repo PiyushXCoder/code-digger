@@ -38,7 +38,8 @@ answer to a section" works the same way: merge the answer into the text there.
 
 ## Writing
 
-- Short sentences and plain words. A reviewer from another team should follow it.
+- Follow "Writing for the reader" in SKILL.md. A reviewer who has never seen this code should
+  follow it. Short sentences and plain words.
 - **Problem**: who is affected, what happens now, and why it matters. No solution yet.
 - **Proposal**: what will happen, then a diagram with the new, changed and removed parts marked.
 - **What changes**: files, data, APIs and settings, linked.

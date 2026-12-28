@@ -108,6 +108,20 @@ Only if the startup message was not confirmed. Start the Monitor tool with the c
 | `idle` | Nobody has used the page for 2 hours. Don't restart it |
 | `server-down` | Restart the server once, then the watch |
 
+## Writing for the reader
+
+This covers pages, answers, RFC sections and the text in diagrams. Assume the reader is a capable
+developer who has never seen this project.
+
+- Start with what the thing is for and what someone uses it for. Then say how it works.
+- Explain each project word, library and acronym in a few plain words the first time it appears:
+  "a shard (one piece of a collection's data)". If a page needs more than three or four, put a
+  short "Words you will see" table near the top.
+- Follow one concrete example instead of describing every case.
+- Say what a part does before giving its name in the code. Put the name in a link or brackets.
+- Leave out details the reader doesn't need yet. If a detail matters, say why.
+- Simple does not mean vague. Keep every claim correct and linked.
+
 ## Linking to code
 
 In Markdown: `[the retry loop](src:backend/src/transfers.js:10-20)`. Paths start at the project
