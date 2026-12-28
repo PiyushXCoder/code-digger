@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path';
-import { project, until, sleep } from './helpers.mjs';
+import { spawn } from 'node:child_process'; import { project, until, sleep, CLI } from './helpers.mjs'; import { hash } from '../scripts/lib/project.mjs';
 const with_ = (name, opts, fn) => test(name, async () => { const p = await project(opts); try { await fn(p); } finally { await p.end(); } });
 const raw = (url, path, headers = {}, method = 'GET') => new Promise((ok) => { const u = new URL(url); const r = http.request({ host: '127.0.0.1', port: u.port, path, method, headers: { host: u.host, ...headers } }, (res) => { let b = ''; res.on('data', (d) => (b += d)); res.on('end', () => ok({ status: res.statusCode, body: b, headers: res.headers })); }); r.end(); });
 const take = async (p) => { const r = await p.run('take'); return r.out === 'empty' ? null : JSON.parse(r.out); };
@@ -79,4 +79,9 @@ with_('rfc-section keeps hand edits', {}, async (p) => {
   const f = path.join(p.root, 'docs/digger/features/sso/rfc.md'), put = (s, t, ...x) => p.run('rfc-section', 'sso', '--section', s, '--file', p.write('s.md', t), ...x);
   assert.equal((await put('Problem', 'People forget passwords.', '--title', 'SSO')).code, 0); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('forget', 'often forget'));
   assert.equal((await put('Proposal', 'Use the company login.')).code, 0); assert.match(fs.readFileSync(f, 'utf8'), /People often forget passwords\.\n\n## Proposal/); assert.match((await put('Problem', 'x')).err, /already exists/); assert.equal((await p.run('rfc-section', '../x', '--section', 'Problem', '--file', f)).code, 1);
+});
+with_('never picks a port that browsers refuse to open', {}, async (p) => {
+  let i = 0, root; do root = path.join(p.dir, 'p' + i++); while (parseInt(hash(root).slice(0, 6), 16) % 1000 !== 360); // 5060
+  fs.cpSync(p.root, root, { recursive: true }); const s = spawn('node', [CLI, 'serve', '--project', root], { env: p.env }); let log = ''; s.stdout.on('data', (d) => (log += d));
+  try { await until(() => /http:\S+/.test(log), 'server'); assert.ok(![5060, 5061].includes(+/localhost:(\d+)/.exec(log)[1]), log); } finally { s.kill('SIGKILL'); }
 });

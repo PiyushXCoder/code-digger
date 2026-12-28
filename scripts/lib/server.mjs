@@ -207,7 +207,8 @@ export async function startServer(root, { port } = {}) {
   // The same project gets the same port when it is free, so an open tab reconnects after a restart.
   const first = port ?? 4700 + (parseInt(hash(root).slice(0, 6), 16) % 1000);
   const listen = (p) => new Promise((ok, bad) => { server.once('error', bad); server.listen(p, '127.0.0.1', () => { server.off('error', bad); ok(); }); });
-  for (let i = 0; ; i++) try { await listen(port === undefined && i >= 20 ? 0 : first + i); break; } catch (e) { if (e.code !== 'EADDRINUSE' || port !== undefined || i > 20) throw e; }
+  const blocked = [5060, 5061]; // browsers refuse to open these
+  for (let i = 0; ; i++) try { if (port === undefined && i < 20 && blocked.includes(first + i)) continue; await listen(port === undefined && i >= 20 ? 0 : first + i); break; } catch (e) { if (e.code !== 'EADDRINUSE' || port !== undefined || i > 20) throw e; }
 
   const url = `http://localhost:${server.address().port}/`;
   fs.mkdirSync(stateDir(root), { recursive: true, mode: 0o700 });
